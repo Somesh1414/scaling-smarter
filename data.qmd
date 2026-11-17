@@ -12,6 +12,9 @@ toc-title: "Data roadmap"
 
 library(tidyverse)
 
+# Print every column of a table instead of hiding some under "more variables"
+options(width = 200)
+
 orders <- read_csv("data/orders.csv")
 order_items <- read_csv("data/order_items.csv")
 products <- read_csv("data/products.csv")
@@ -27,7 +30,7 @@ This project uses four e-commerce datasets:
 - products
 - sellers
 
-Together, these datasets provide information about fulfillment, seller location, freight cost, product price, and product characteristics.
+The outcome of the project is **`delivery_days`**, the number of days from purchase to delivery, which is stored in the orders dataset. The other three datasets describe the seller, freight, price, and products behind each order.
 
 ## Original dataset dimensions
 
@@ -58,7 +61,9 @@ original_dimensions <- tibble(
 original_dimensions
 ```
 
-The orders table contains one row per order, while the order-items table can contain multiple rows for the same order because one order may contain several products.
+**What this told me:** the order-items dataset has `r nrow(order_items) - nrow(orders)` more rows than the orders dataset, so some orders contain more than one item.
+
+**What I did because of it:** I knew that joining items onto orders would increase the number of rows, so I checked the row count again after the join (see Final dataset dimensions).
 
 ## Data structure
 
@@ -70,7 +75,7 @@ I reviewed the structure of each dataset to understand the available variables a
 glimpse(orders)
 ```
 
-The orders dataset contains order status, purchase dates, delivery dates, delivery duration, and estimated delivery duration.
+**What this told me:** the date columns were read as date-times and `delivery_days` and `estimated_days` are already numeric, so the outcome needs no type conversion. `purchase_year` and `purchase_month` are also ready to use for the time analysis.
 
 ### Order items
 
@@ -78,7 +83,7 @@ The orders dataset contains order status, purchase dates, delivery dates, delive
 glimpse(order_items)
 ```
 
-The order-items dataset connects orders with products and sellers and includes product price and freight value.
+**What this told me:** each row links an order to one product and one seller, with the item's `price` and `freight_value`. `seller_id` is the column that lets me attach seller location to each delivery.
 
 ### Products
 
@@ -86,7 +91,7 @@ The order-items dataset connects orders with products and sellers and includes p
 glimpse(products)
 ```
 
-The products dataset contains product category information and physical characteristics such as weight, length, height, and width.
+**What this told me:** product weight and dimensions are numeric. Two column names (`product_name_lenght`, `product_description_lenght`) are misspelled in the source data; I kept them as they are because I do not use them.
 
 ### Sellers
 
@@ -94,7 +99,7 @@ The products dataset contains product category information and physical characte
 glimpse(sellers)
 ```
 
-The sellers dataset provides seller location information including seller city and state.
+**What this told me:** seller location is stored as a two-letter state code (`seller_state`). On the Exploration page I add full state names so the charts are readable.
 
 ## Missing values
 
@@ -119,7 +124,7 @@ missing_summary <- tibble(
 missing_summary
 ```
 
-The orders and products datasets contain missing values, so I looked more closely at which variables are affected.
+**What this told me:** only the orders and products datasets contain missing values, so I looked more closely at which variables are affected.
 
 ### Missing values in orders
 
@@ -133,9 +138,28 @@ orders_missing <- tibble(
 orders_missing
 ```
 
-The missing values in the orders dataset affect delivery information.
+**What this told me:** the missing values are in the delivery date and in `delivery_days`, which is my outcome. To understand why, I split them by order status.
 
-Because this project evaluates fulfillment performance, orders without a usable delivery duration cannot be included in the delivery analysis.
+```{r}
+missing_by_status <- orders |>
+  group_by(order_status) |>
+  summarise(
+    orders = n(),
+    missing_delivery_days = sum(is.na(delivery_days)),
+    .groups = "drop"
+  ) |>
+  arrange(desc(orders))
+
+missing_by_status
+
+delivered_without_days <- orders |>
+  filter(order_status == "delivered", is.na(delivery_days)) |>
+  nrow()
+```
+
+**What this told me:** almost all missing delivery times belong to orders that were never delivered (shipped, canceled, unavailable and so on), so the delivery never happened. Only `r delivered_without_days` orders are marked "delivered" but have no delivery date.
+
+**What I did because of it:** I keep only delivered orders that have a delivery time (see Cleaning the order data). I do not fill in the missing values, because a delivery time for an order that never arrived would be invented.
 
 ### Missing values in products
 
@@ -149,11 +173,9 @@ products_missing <- tibble(
 products_missing
 ```
 
-Some product category, description, and physical-characteristic fields contain missing values.
+**What this told me:** the category and description fields are missing for the same products, and only `r sum(is.na(products$product_weight_g))` products are missing their weight and dimensions.
 
-These records are retained because those variables are not required for every part of the analysis.
-
-For analyses involving product weight, records with missing product weight are excluded only from that specific analysis rather than from the full dataset.
+**What I did because of it:** I kept these records because those variables are not required for every part of the analysis. For analyses involving product weight, records with missing weight are excluded only from that specific analysis rather than from the full dataset.
 
 ## Duplicate rows
 
@@ -178,20 +200,17 @@ duplicate_summary <- tibble(
 duplicate_summary
 ```
 
-No complete duplicate rows were found in the four source datasets.
+**What this told me:** none of the four datasets contains a complete duplicate row.
 
-Therefore, no records needed to be removed because of complete duplication.
+**What I did because of it:** no records needed to be removed because of duplication.
 
 ## Cleaning the order data
 
-The analysis focuses on completed deliveries.
-
-I therefore kept only orders with a delivered status and a non-missing delivery duration.
+The analysis focuses on completed deliveries, so I kept only orders that were delivered **and** have a recorded delivery time. Both conditions go into one `filter()` with `&`, so a row is kept only when both are true.
 
 ```{r}
 orders_clean <- orders |>
-  filter(order_status == "delivered") |>
-  filter(!is.na(delivery_days))
+  filter(order_status == "delivered" & !is.na(delivery_days))
 ```
 
 The effect of this cleaning decision is shown below.
@@ -215,15 +234,43 @@ cleaning_summary <- tibble(
 cleaning_summary
 ```
 
-This cleaning step removed **`r nrow(orders) - nrow(orders_clean)` rows** from the original orders dataset.
+**What this told me:** this cleaning step removed **`r nrow(orders) - nrow(orders_clean)` rows** (`r round((nrow(orders) - nrow(orders_clean)) / nrow(orders) * 100, 1)`% of all orders). These are the undelivered orders and the delivered orders with no delivery date found above.
 
-These rows were excluded because the analysis focuses on completed orders with a usable delivery duration.
+**Why:** the business question is about how long delivered orders take. An order without a delivery time has no outcome to explain.
 
-Keeping them would prevent a consistent comparison between actual delivery duration and estimated delivery duration.
+## The outcome: delivery_days
+
+Because `delivery_days` is the number the whole project is built around, I summarised it completely before going further.
+
+```{r}
+delivery_days_summary <- orders_clean |>
+  summarise(
+    count = n(),
+    minimum = min(delivery_days),
+    average = round(mean(delivery_days), 2),
+    median = median(delivery_days),
+    maximum = max(delivery_days),
+    sd = round(sd(delivery_days), 2),
+    zero_day_orders = sum(delivery_days == 0),
+    over_30_days = sum(delivery_days > 30),
+    over_60_days = sum(delivery_days > 60)
+  )
+
+delivery_days_summary
+```
+
+**What this told me:**
+
+- **Skew:** the average (`r delivery_days_summary$average` days) is above the median (`r delivery_days_summary$median` days), so the distribution is skewed to the right. A minority of slow orders pulls the average up.
+- **Spread:** a standard deviation of `r delivery_days_summary$sd` days is large compared with the median, so delivery time varies a lot from order to order.
+- **Extremes:** `r delivery_days_summary$over_30_days` orders took more than 30 days and `r delivery_days_summary$over_60_days` took more than 60. The maximum of `r delivery_days_summary$maximum` days is a single order, so it says nothing on its own about the typical customer.
+- **Zeros:** `r delivery_days_summary$zero_day_orders` orders were delivered on the day they were bought. No order has a negative delivery time.
+
+**What I did because of it:** I kept the slow orders and the same-day orders because they are real deliveries, and the slow ones are the ones customers complain about. Because of the skew, the Exploration page compares groups by their **median** and uses distributions (boxplots and violins) instead of averages alone.
 
 ## Creating delivery status
 
-A delivery-performance variable is created by comparing actual delivery duration with estimated delivery duration.
+A delivery-performance label is created by comparing actual delivery duration with estimated delivery duration.
 
 ```{r}
 orders_clean <- orders_clean |>
@@ -242,13 +289,25 @@ I then checked how many cleaned orders fall into each delivery category.
 delivery_status_summary <- orders_clean |>
   count(delivery_status) |>
   mutate(
-    percent = n / sum(n) * 100
+    percent = round(n / sum(n) * 100, 1)
   )
 
 delivery_status_summary
+
+on_time_percent <- delivery_status_summary |>
+  filter(delivery_status == "On Time") |>
+  pull(percent)
 ```
 
-This variable gives the analysis a consistent way to compare delivery reliability across seller groups.
+**What this told me:** the label is heavily imbalanced: `r on_time_percent`% of orders are on time and only `r 100 - on_time_percent`% are late.
+
+That imbalance affects every on-time comparison:
+
+- When nearly every group is around `r round(on_time_percent)`% on time, the differences between seller states can only be a few percentage points, and in a small state a handful of late orders can move the rate as much as a real difference would.
+- A rule that simply called every order "on time" would already be right `r round(on_time_percent)`% of the time, so a high on-time rate on its own does not show good performance.
+- "On time" is judged against the marketplace's own estimate, so a group can look reliable just because its estimates are generous.
+
+**What I did because of it:** I use `delivery_days`, not the on-time label, as the outcome. On the Exploration page the main comparison between seller states is a distribution of `delivery_days` by state, which does not depend on the on-time split. I also look at the late orders on their own.
 
 ## Building the analytical dataset
 
@@ -273,9 +332,40 @@ supply_chain_data <- orders_clean |>
   )
 ```
 
-I created `supply_chain_data` so the main supply-chain variables are available in one table.
+I created `supply_chain_data` so delivery time, seller location, freight cost, product price, and product characteristics are available in one table.
 
-This allows delivery performance, seller location, freight cost, product price, and product characteristics to be analyzed together.
+The last step of this chunk creates a new variable, **`freight_ratio`**:
+
+```text
+freight_ratio = freight value / product price
+```
+
+Freight cost alone does not show how large the shipping cost is relative to what the customer bought. A freight charge of 20 is small on a 500 item but large on a 25 item. `freight_ratio` shows how much is paid in shipping for every 1 spent on the product: a ratio of 0.25 means shipping adds 25% on top of the price.
+
+### freight_ratio summary
+
+```{r}
+freight_ratio_summary <- supply_chain_data |>
+  summarise(
+    count = sum(!is.na(freight_ratio)),
+    minimum = round(min(freight_ratio, na.rm = TRUE), 3),
+    average = round(mean(freight_ratio, na.rm = TRUE), 3),
+    median = round(median(freight_ratio, na.rm = TRUE), 3),
+    maximum = round(max(freight_ratio, na.rm = TRUE), 3),
+    sd = round(sd(freight_ratio, na.rm = TRUE), 3)
+  )
+
+freight_ratio_summary
+```
+
+**What this told me:**
+
+- The **median** of `r freight_ratio_summary$median` means a typical item pays about `r round(freight_ratio_summary$median * 100)`% of its price in shipping.
+- The **average** of `r freight_ratio_summary$average` is higher than the median, so the ratio is skewed to the right: a group of items pays much more in shipping relative to their price than the typical item does.
+- The **sd** of `r freight_ratio_summary$sd` is large compared with the median, so the ratio varies a lot from item to item.
+- The **minimum** of `r freight_ratio_summary$minimum` means some items shipped for free. The **maximum** of `r freight_ratio_summary$maximum` is one shipment of a very cheap item, so it is not a pattern.
+
+**What I did because of it:** I kept all items, including the extreme ratios, because they are real shipments. On the Exploration page I compare `freight_ratio` groups using delivery-time distributions instead of the average ratio alone.
 
 ## Final dataset dimensions
 
@@ -300,67 +390,80 @@ final_dimensions <- tibble(
 final_dimensions
 ```
 
-The final analytical dataset contains more rows than the cleaned orders dataset because one order can contain multiple items.
+**What this told me:** the final dataset has `r nrow(supply_chain_data) - nrow(orders_clean)` more rows than the cleaned orders dataset because one order can contain multiple items. The final dataset is therefore analyzed at the **order-item level**.
 
-This means the final dataset is analyzed at the **order-item level**, while the cleaned orders dataset contains one row per order.
+**What I did because of it:** at the item level, an order with three items carries its `delivery_days` three times. That is why the on-time rate on the Exploration page (calculated on items) can differ slightly from the `r on_time_percent`% above (calculated on orders). I state which level each number uses.
 
 ## Final dataset structure
-
-I reviewed the final analytical dataset to confirm that the expected fulfillment, seller, freight, price, and product variables are available.
 
 ```{r}
 glimpse(supply_chain_data)
 ```
 
-The final dataset combines fulfillment, seller, freight, price, and product information in one analytical table.
+**What this told me:** the final table contains the outcome (`delivery_days`), the seller's location (`seller_state`), freight and price (`freight_value`, `price`, `freight_ratio`), product weight, and purchase timing in one place, which is everything the Exploration page needs.
 
-## Freight-to-price ratio
+## Numeric and text columns
 
-Freight cost alone does not show how large the shipping cost is relative to the value of the product.
-
-For example, the same freight charge can represent a small portion of an expensive product's value but a large portion of a lower-priced product's value.
-
-The `freight_ratio` variable was therefore created as:
-
-```text
-freight value / product price
-```
-
-I checked its distribution before using it in the exploration.
+### Range of the numeric columns
 
 ```{r}
-freight_ratio_summary <- supply_chain_data |>
+numeric_ranges <- supply_chain_data |>
+  select(delivery_days, estimated_days, price, freight_value, freight_ratio, product_weight_g) |>
+  pivot_longer(everything(), names_to = "variable", values_to = "value") |>
+  group_by(variable) |>
   summarise(
-    minimum = min(freight_ratio, na.rm = TRUE),
-    average = mean(freight_ratio, na.rm = TRUE),
-    median = median(freight_ratio, na.rm = TRUE),
-    maximum = max(freight_ratio, na.rm = TRUE)
+    count = sum(!is.na(value)),
+    minimum = min(value, na.rm = TRUE),
+    median = median(value, na.rm = TRUE),
+    maximum = max(value, na.rm = TRUE),
+    .groups = "drop"
   )
 
-freight_ratio_summary
+numeric_ranges
 ```
 
-The large difference between the median and maximum shows that some products have unusually high freight costs relative to their price.
+```{r}
+zero_weight_items <- sum(supply_chain_data$product_weight_g == 0, na.rm = TRUE)
+```
 
-I did not automatically remove these observations because they may represent real costly shipments that are relevant to the business question.
+**What this told me:** no numeric column has negative values. `r zero_weight_items` items have a product weight of 0 g, which cannot be physically true and is most likely a recording error. Every column has a maximum far above its median, so they all have long right tails, which is another reason to use medians and distributions when comparing groups.
 
-Instead, their effect is examined during the exploratory analysis.
+**What I did because of it:** the 0 g items are too few to change any result, so I kept them, but I treat weight as approximate when reading the weight charts.
+
+### Level counts of the text columns
+
+```{r}
+supply_chain_data |>
+  count(seller_state, sort = TRUE)
+
+supply_chain_data |>
+  count(purchase_day_of_week, sort = TRUE)
+
+supply_chain_data |>
+  count(product_category_name, sort = TRUE) |>
+  head(10)
+```
+
+**What this told me:** a few seller states handle most of the items, while many states handle only a few. Purchases fall most on weekdays (Monday is the busiest day) and least on the weekend. The product categories are many, and the top 10 (led by bed, bath and table products) show which products dominate.
+
+**What I did because of it:** because some seller states are very small, the Exploration page only compares states that pass a minimum size rule, and states the rule.
 
 ## Variables used in the exploration
 
 The main variables used in the Exploration page are:
 
-- `seller_state` — seller location
-- `delivery_days` — actual delivery duration
+- `delivery_days` — actual delivery duration (**the outcome**)
 - `estimated_days` — estimated delivery duration
-- `delivery_status` — on-time or late delivery
+- `delivery_status` — on-time or late delivery (calculated from `delivery_days`, so it is used only to describe orders, never to predict them)
+- `seller_state` — seller location
 - `purchase_year` — purchase year
 - `purchase_month` — purchase month
 - `price` — product selling price
 - `freight_value` — freight cost
 - `freight_ratio` — freight cost relative to product price
 - `product_weight_g` — product weight
+- `product_category_name` — product category
 - `seller_id` — seller identifier
 - `order_id` — order identifier
 
-These variables provide the information needed to compare seller scale, delivery reliability, freight burden, marketplace activity over time, and product-related shipping costs.
+These variables provide the information needed to examine how delivery time changes with seller location, freight burden, product weight, and purchase timing.

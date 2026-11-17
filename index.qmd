@@ -1,40 +1,32 @@
 ---
-title: "Scaling Smarter: Evaluating Seller Performance in an E-Commerce Marketplace"
+title: "Scaling Smarter: What Drives Delivery Time in an E-Commerce Marketplace"
 ---
 
 ## Business question
 
-**Which seller segments are helping the marketplace scale efficiently, and which ones are creating high fulfillment costs or weak operational performance?**
+**How many days does it take for a delivered order to reach the customer (`delivery_days`), and which seller, freight, and product characteristics are associated with longer delivery times?**
+
+## Why delivery time matters
+
+`delivery_days` is the number of days between the customer's purchase and the delivery of the order. It is the one number this project is built around.
+
+For a marketplace, delivery time is what the customer actually experiences. Every extra day of waiting increases the chance of a complaint, a poor review, or a customer who does not come back, and the marketplace takes that hit even though independent sellers do the shipping. Unlike a vague goal such as "scaling efficiently", delivery time is measured in days for every delivered order, so it can be compared across seller groups, tracked over time, and later predicted.
 
 ## Business scenario
 
 An e-commerce marketplace depends on thousands of independent sellers to fulfill customer orders.
 
-As the marketplace grows, management needs to know whether the seller groups handling the most activity are also delivering reliably and at a reasonable logistics cost.
+As the marketplace grows, management needs to know where long delivery times come from: the seller's location, the freight being paid, the products being shipped, or the time of year.
 
-A high-volume seller group can support marketplace growth, but that growth becomes harder to sustain when it is combined with weaker delivery performance or unusually high freight burden.
-
-This project evaluates seller performance using marketplace volume, delivery reliability, freight cost, seller location, and product characteristics.
-
-## Why this matters
-
-The goal is to identify seller groups that support efficient marketplace growth and seller groups that may require closer operational attention.
-
-The analysis also separates two different situations:
-
-- higher logistics costs associated with weaker operational performance, and
-- higher logistics costs that may be explained by the products being shipped.
-
-This distinction matters because higher freight cost does not automatically mean a seller group is inefficient. Heavier products may naturally be more expensive to transport.
+A seller group that handles a large share of orders can support marketplace growth, but that growth becomes harder to sustain if its orders take longer than the rest of the marketplace to arrive.
 
 ## What this analysis examines
 
-The project currently focuses on two stages:
+The project has three stages:
 
-1. **Data** — inspect, clean, and combine the order, order-item, seller, and product datasets.
-2. **Exploration** — evaluate seller scale, delivery reliability, freight burden, marketplace activity over time, and product-related shipping costs.
-
-The later Modeling and Conclusions pages will build on these findings as the course progresses.
+1. **Data** — inspect, clean, and combine the order, order-item, seller, and product datasets, and examine `delivery_days` in detail.
+2. **Exploration** — compare `delivery_days` across seller states, freight burden, product weight, and purchase month, and identify the seller groups that need operational attention.
+3. **Modeling** — predict `delivery_days` from information known at checkout, comparing linear, ridge, lasso and decision-tree models against a naive baseline.
 
 ## About me
 
@@ -44,4 +36,4 @@ I am a graduate student in Management Information Systems at Northern Illinois U
 
 My interests include supply chain analytics, logistics performance, inventory analysis, process improvement, and data visualization.
 
-This project reflects that interest by analyzing seller performance, delivery reliability, freight costs, and product characteristics to identify opportunities for more efficient marketplace growth.
+This project reflects that interest by analyzing what drives delivery time, one of the most important measures of fulfillment performance.

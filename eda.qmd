@@ -12,14 +12,16 @@ toc-title: "Analysis roadmap"
 
 library(tidyverse)
 
+# Print every column of a table instead of hiding some under "more variables"
+options(width = 200)
+
 orders <- read_csv("data/orders.csv")
 order_items <- read_csv("data/order_items.csv")
 products <- read_csv("data/products.csv")
 sellers <- read_csv("data/sellers.csv")
 
 orders_clean <- orders |>
-  filter(order_status == "delivered") |>
-  filter(!is.na(delivery_days)) |>
+  filter(order_status == "delivered" & !is.na(delivery_days)) |>
   mutate(
     delivery_status = if_else(
       delivery_days <= estimated_days,
@@ -37,13 +39,11 @@ supply_chain_data <- orders_clean |>
   )
 ```
 
-This exploration examines how seller scale, delivery performance, freight cost, and product characteristics interact across the marketplace.
+This exploration examines how delivery time changes with seller location, freight burden, product weight, and the time of purchase. The data is at the item level, as built on the Data page.
 
-The goal is to identify which seller groups are supporting efficient marketplace growth and which groups may require more operational attention.
+**Business question:** How many days does it take for a delivered order to reach the customer (`delivery_days`), and which seller, freight, and product characteristics are associated with longer delivery times?
 
-**Business question:** Which seller segments are helping the marketplace scale efficiently, and which ones are creating high fulfillment costs or weak operational performance?
-
-## Marketplace benchmark
+## Delivery-time benchmark
 
 Before comparing individual seller groups, I first calculated the overall marketplace performance.
 
@@ -51,36 +51,69 @@ Before comparing individual seller groups, I first calculated the overall market
 overall_performance <- supply_chain_data |>
   summarise(
     total_items = n(),
+    median_delivery_days = median(delivery_days),
     average_delivery_days = mean(delivery_days),
     average_freight_cost = mean(freight_value),
-    average_freight_ratio = mean(freight_ratio, na.rm = TRUE),
+    median_freight_ratio = median(freight_ratio, na.rm = TRUE),
     on_time_rate = mean(delivery_status == "On Time") * 100
   )
 
 overall_performance
 ```
 
-The marketplace contains **`r overall_performance$total_items` item rows**.
+**What this told me:** across **`r overall_performance$total_items` item rows**, the median delivery time is **`r overall_performance$median_delivery_days` days** and the average is **`r round(overall_performance$average_delivery_days, 1)` days**. The median freight ratio is **`r round(overall_performance$median_freight_ratio, 2)`** and the item-level on-time rate is **`r round(overall_performance$on_time_rate, 1)`%**.
 
-Average delivery time is **`r round(overall_performance$average_delivery_days, 1)` days**, average freight cost is **`r round(overall_performance$average_freight_cost, 1)`**, and the overall on-time delivery rate is **`r round(overall_performance$on_time_rate, 1)`%**.
+**What I did because of it:** these values are the benchmark for every comparison that follows. Because delivery time is skewed (average above median), the median delivery time is the main benchmark.
 
-These values provide the benchmark for the comparisons that follow.
+```{r}
+#| message: false
+#| warning: false
+
+ggplot(
+  supply_chain_data,
+  aes(x = delivery_days)
+) +
+  geom_histogram(
+    binwidth = 2,
+    fill = "#8ecae6",
+    color = "white"
+  ) +
+  geom_vline(
+    xintercept = overall_performance$median_delivery_days,
+    color = "#023047",
+    linewidth = 1.2
+  ) +
+  geom_vline(
+    xintercept = overall_performance$average_delivery_days,
+    color = "#fb8500",
+    linewidth = 1.2,
+    linetype = "dashed"
+  ) +
+  labs(
+    title = "Most items arrive within two weeks, but a long tail waits much longer",
+    subtitle = "Dark line = median, orange dashed line = average",
+    x = "Delivery Time (days)",
+    y = "Number of Items"
+  ) +
+  theme_light()
+```
+
+**What this shows:** most items arrive close to the median of `r overall_performance$median_delivery_days` days, but the long tail to the right pulls the average up to `r round(overall_performance$average_delivery_days, 1)` days. Any comparison based only on averages would be pulled by those slow orders, so the charts below show medians and full distributions.
 
 ```{r}
 state_names <- tibble(
   seller_state = c(
-    "SP", "MG", "PR", "RJ",
-    "SC", "RS", "DF", "BA"
+    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO",
+    "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI",
+    "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"
   ),
   seller_name = c(
-    "São Paulo",
-    "Minas Gerais",
-    "Paraná",
-    "Rio de Janeiro",
-    "Santa Catarina",
-    "Rio Grande do Sul",
-    "Federal District",
-    "Bahia"
+    "Acre", "Alagoas", "Amapá", "Amazonas", "Bahia", "Ceará",
+    "Federal District", "Espírito Santo", "Goiás", "Maranhão",
+    "Mato Grosso", "Mato Grosso do Sul", "Minas Gerais", "Pará",
+    "Paraíba", "Paraná", "Pernambuco", "Piauí", "Rio de Janeiro",
+    "Rio Grande do Norte", "Rio Grande do Sul", "Rondônia",
+    "Roraima", "Santa Catarina", "São Paulo", "Sergipe", "Tocantins"
   )
 )
 
@@ -88,81 +121,101 @@ seller_state_performance <- supply_chain_data |>
   group_by(seller_state) |>
   summarise(
     total_items = n(),
-    average_delivery_days = mean(delivery_days),
-    average_freight_cost = mean(freight_value),
-    average_freight_ratio = mean(freight_ratio, na.rm = TRUE),
-    on_time_rate = mean(delivery_status == "On Time") * 100,
-    average_product_weight = mean(product_weight_g, na.rm = TRUE),
+    median_delivery_days = median(delivery_days),
+    average_delivery_days = round(mean(delivery_days), 1),
+    median_freight_ratio = round(median(freight_ratio, na.rm = TRUE), 3),
+    on_time_rate = round(mean(delivery_status == "On Time") * 100, 1),
     .groups = "drop"
   ) |>
   arrange(desc(total_items)) |>
   left_join(state_names, by = "seller_state")
 
-top_8_states <- seller_state_performance |>
-  head(8)
+seller_state_performance |>
+  print(n = Inf)
+```
 
-largest_state <- top_8_states |>
-  arrange(desc(total_items)) |>
-  head(1)
+**What this told me:** seller activity is very uneven. A few states handle tens of thousands of items, while many states handle only a few hundred or fewer.
 
-largest_state_share <-
-  largest_state$total_items /
+To decide which states are large enough to compare, I used one rule for every chart on this page: **a state needs at least 1,000 items**.
+
+```{r}
+min_items <- 1000
+
+major_states <- seller_state_performance |>
+  filter(total_items >= min_items)
+
+major_state_names <- major_states$seller_name
+
+# One color per major state, used in every chart that colors by state
+state_colors <- c(
+  "São Paulo"         = "#7209B7",
+  "Minas Gerais"      = "#F72585",
+  "Paraná"            = "#F8961E",
+  "Rio de Janeiro"    = "#2A9D8F",
+  "Santa Catarina"    = "#4361EE",
+  "Rio Grande do Sul" = "#06A77D"
+)
+
+coverage <- sum(major_states$total_items) /
   overall_performance$total_items * 100
 ```
+
+**What I did because of it:** `r nrow(major_states)` states pass the rule, and together they cover **`r round(coverage, 1)`% of all items**. Below 1,000 items a state's figures depend on a small number of sellers, so one unusual seller can move its median or on-time rate on its own. This rule replaces the "top 4", "top 5", and "top 8" cut-offs I used before. The smaller states are still included in every marketplace-wide number.
 
 ## 1. Scale and reliability
 
 A seller group matters more operationally when it handles a large share of marketplace activity.
 
-The first step is therefore to determine where marketplace volume is concentrated and whether those seller groups are also delivering reliably.
+The first step is therefore to see where volume is concentrated, and then, separately, how fast those seller groups deliver.
 
 ### 1.a Where is marketplace volume concentrated?
 
 ```{r}
+#| fig-height: 6
+
+largest_state <- seller_state_performance |>
+  head(1)
+
+largest_state_share <-
+  largest_state$total_items /
+  overall_performance$total_items * 100
+
 ggplot(
-  top_8_states,
+  seller_state_performance,
   aes(
     x = reorder(seller_name, total_items),
-    y = total_items,
-    fill = on_time_rate
+    y = total_items
   )
 ) +
-  geom_col() +
-  coord_flip() +
+  geom_col(fill = "#023047") +
   geom_text(
-    aes(label = paste0(round(on_time_rate, 1), "%")),
+    aes(label = format(total_items, big.mark = ",", trim = TRUE)),
     hjust = -0.1,
-    size = 4
+    size = 3
   ) +
-  scale_fill_gradient(
-    low = "#8ecae6",
-    high = "#023047"
-  ) +
+  coord_flip() +
   expand_limits(
-    y = max(top_8_states$total_items) * 1.12
+    y = max(seller_state_performance$total_items) * 1.12
   ) +
   labs(
     title = "Marketplace activity is heavily concentrated in one seller state",
-    subtitle = "Bar length shows item volume; labels show on-time delivery rate",
+    subtitle = "Number of items shipped from each seller state",
     x = "Seller State",
-    y = "Number of Items",
-    fill = "On-Time Rate (%)"
+    y = "Number of Items"
   ) +
   theme_light()
 ```
 
-**What this shows:** **`r largest_state$seller_name`** handles **`r largest_state$total_items` items**, representing approximately **`r round(largest_state_share, 1)`%** of marketplace activity.
+**What this shows:** **`r largest_state$seller_name`** handles **`r largest_state$total_items` items**, about **`r round(largest_state_share, 1)`%** of marketplace activity. This chart shows volume only; delivery performance is shown separately below.
 
-This concentration matters because even a relatively small improvement in a high-volume seller group can affect a large number of marketplace items.
+This concentration matters because even a small change in delivery time in a high-volume seller group affects a large number of customers.
 
-### 1.b Which states beat the delivery benchmark?
+### 1.b Which states beat the on-time benchmark?
 
-Volume alone does not show whether those seller groups are performing well.
-
-I therefore compared each major seller state's on-time delivery rate with the overall marketplace benchmark.
+Volume alone does not show whether those seller groups are performing well. I first compared each major seller state's on-time rate with the marketplace benchmark.
 
 ```{r}
-delivery_comparison <- top_8_states |>
+delivery_comparison <- major_states |>
   mutate(
     difference_from_average =
       on_time_rate - overall_performance$on_time_rate,
@@ -180,6 +233,8 @@ best_delivery_state <- delivery_comparison |>
 weakest_delivery_state <- delivery_comparison |>
   arrange(difference_from_average) |>
   head(1)
+
+on_time_spread <- max(major_states$on_time_rate) - min(major_states$on_time_rate)
 ```
 
 ```{r}
@@ -216,8 +271,8 @@ ggplot(
     )
   ) +
   labs(
-    title = "Major seller states fall on both sides of the delivery benchmark",
-    subtitle = "Distance from the overall marketplace on-time delivery rate",
+    title = "Major seller states fall on both sides of the on-time benchmark",
+    subtitle = "Percentage points above or below the marketplace on-time rate",
     x = "Percentage Points Above or Below Marketplace Average",
     y = "Seller State",
     color = "Performance"
@@ -225,59 +280,160 @@ ggplot(
   theme_light()
 ```
 
-**What this shows:** **`r best_delivery_state$seller_name`** performs strongest relative to the marketplace benchmark, while **`r weakest_delivery_state$seller_name`** performs weakest among the eight largest seller states.
+**What this shows:** **`r best_delivery_state$seller_name`** is furthest above the on-time benchmark and **`r weakest_delivery_state$seller_name`** is furthest below it.
 
-The business concern is therefore not simply which seller state is largest, but where large marketplace volume is combined with weaker fulfillment performance.
-
-## 2. Operational pressure
-
-Delivery reliability and freight burden should not be evaluated separately.
-
-A seller group with strong delivery and low freight burden occupies a very different operating position from one with weaker delivery and higher shipping costs relative to product price.
+**A surprise worth checking:** São Paulo is the furthest *below* the on-time benchmark, yet Section 1.c shows it has the *shortest* median delivery time. Since "on time" is judged against the estimated date, I compared the estimates each state is given.
 
 ```{r}
-ggplot(
-  top_8_states,
-  aes(
-    x = average_freight_ratio,
-    y = on_time_rate,
-    size = total_items,
-    color = seller_name
-  )
-) +
-  geom_point(alpha = 0.85) +
-  geom_vline(
-    xintercept = overall_performance$average_freight_ratio,
-    linetype = "dashed",
-    color = "gray40"
+major_states_estimates <- supply_chain_data |>
+  filter(seller_state %in% major_states$seller_state) |>
+  group_by(seller_state) |>
+  summarise(
+    items = n(),
+    median_estimated_days = median(estimated_days),
+    median_delivery_days = median(delivery_days),
+    median_days_to_spare = median(estimated_days - delivery_days),
+    .groups = "drop"
+  ) |>
+  left_join(state_names, by = "seller_state") |>
+  arrange(median_days_to_spare)
+
+major_states_estimates
+
+tightest_state <- major_states_estimates |>
+  head(1)
+
+loosest_state <- major_states_estimates |>
+  tail(1)
+```
+
+**What this told me:** **`r tightest_state$seller_name`** items get a median estimate of `r tightest_state$median_estimated_days` days and arrive with a median of only `r tightest_state$median_days_to_spare` days to spare, while **`r loosest_state$seller_name`** items arrive with `r loosest_state$median_days_to_spare` days to spare. A state can deliver faster and still look worse on the on-time rate because it is given a tighter promise. This confirms that the on-time rate measures the estimate as much as the delivery.
+
+**Why this is not enough on its own:** the on-time rates of all major states sit within **`r round(on_time_spread, 1)` percentage points** of each other. With about 92% of orders on time, the on-time split squeezes every state into a narrow range, so this chart can show the direction of a difference but not how much longer customers actually wait. The next chart answers that with `delivery_days` itself, which does not depend on the on-time split.
+
+### 1.c How long do customers actually wait in each state?
+
+```{r}
+#| message: false
+#| warning: false
+
+fastest_state <- major_states |>
+  arrange(median_delivery_days) |>
+  head(1)
+
+slowest_state <- major_states |>
+  arrange(desc(median_delivery_days)) |>
+  head(1)
+
+supply_chain_data |>
+  left_join(state_names, by = "seller_state") |>
+  filter(seller_name %in% major_state_names) |>
+  ggplot(
+    aes(
+      x = reorder(seller_name, delivery_days, FUN = median),
+      y = delivery_days,
+      fill = seller_name
+    )
+  ) +
+  geom_violin(
+    alpha = 0.5
+  ) +
+  geom_boxplot(
+    width = 0.12,
+    alpha = 0.7,
+    outlier.alpha = 0.1
   ) +
   geom_hline(
-    yintercept = overall_performance$on_time_rate,
+    yintercept = overall_performance$median_delivery_days,
     linetype = "dashed",
     color = "gray40"
   ) +
+  coord_cartesian(ylim = c(0, 60)) +
+  scale_fill_manual(values = state_colors) +
   labs(
-    title = "Some seller groups face pressure from both cost and delivery performance",
-    subtitle = "Bubble size represents marketplace item volume",
-    x = "Average Freight-to-Price Ratio",
-    y = "On-Time Delivery Rate (%)",
-    color = "Seller State",
-    size = "Number of Items"
+    title = "Delivery time differs by seller state, and so does the slow tail",
+    subtitle = "Violin = full distribution, box = middle 50% of items\nDashed line = marketplace median; axis cut at 60 days",
+    x = "Seller State (sorted by median delivery days)",
+    y = "Delivery Time (days)",
+    fill = "Seller State"
+  ) +
+  guides(
+    fill = "none"
   ) +
   theme_light()
 ```
 
-**What this shows:** Seller groups below the horizontal delivery benchmark have weaker-than-average fulfillment performance.
+**What this shows:** items shipped from **`r fastest_state$seller_name`** have the shortest median delivery time (**`r fastest_state$median_delivery_days` days**), and items from **`r slowest_state$seller_name`** the longest (**`r slowest_state$median_delivery_days` days**). That is a difference of only `r slowest_state$median_delivery_days - fastest_state$median_delivery_days` days, and the violins overlap almost completely. Seller state on its own explains little of the difference between a fast and a slow delivery. A plausible reason is that delivery time depends heavily on where the **customer** is, which this dataset does not include. The next sections look for factors that separate fast and slow deliveries more clearly.
 
-Seller groups to the right of the vertical benchmark carry a higher-than-average freight burden.
+The `coord_cartesian()` limit only zooms the view to 60 days. The slower items are still used to calculate each box and violin.
 
-The seller groups that combine both conditions deserve the closest operational attention, especially when they also handle substantial marketplace volume.
+## 2. Does freight burden go with longer delivery?
+
+A seller group carrying a higher freight burden may also be shipping further or using slower routes. Instead of comparing eight state averages, I grouped all items by their freight ratio and drew the delivery-time distribution of each group.
+
+```{r}
+freight_groups <- supply_chain_data |>
+  filter(!is.na(freight_ratio)) |>
+  mutate(
+    freight_group = cut(
+      freight_ratio,
+      breaks = c(-Inf, 0.10, 0.25, 0.50, 1, Inf),
+      labels = c("Under 10%", "10–25%", "25–50%", "50–100%", "Over 100%")
+    )
+  )
+
+freight_group_summary <- freight_groups |>
+  group_by(freight_group) |>
+  summarise(
+    items = n(),
+    median_delivery_days = median(delivery_days),
+    on_time_rate = round(mean(delivery_status == "On Time") * 100, 1),
+    .groups = "drop"
+  )
+
+freight_group_summary
+
+low_freight <- freight_group_summary |> head(1)
+high_freight <- freight_group_summary |> tail(1)
+```
+
+```{r}
+ggplot(
+  freight_groups,
+  aes(
+    x = freight_group,
+    y = delivery_days,
+    fill = freight_group
+  )
+) +
+  geom_boxplot(
+    alpha = 0.7,
+    outlier.alpha = 0.1
+  ) +
+  geom_hline(
+    yintercept = overall_performance$median_delivery_days,
+    linetype = "dashed",
+    color = "gray40"
+  ) +
+  coord_cartesian(ylim = c(0, 60)) +
+  scale_fill_brewer(palette = "Blues") +
+  labs(
+    title = "Items with a heavier freight burden take longer to arrive",
+    subtitle = "Delivery time by freight cost as a share of product price (all items)\nDashed line = marketplace median",
+    x = "Freight Cost as a Share of Product Price",
+    y = "Delivery Time (days)"
+  ) +
+  guides(
+    fill = "none"
+  ) +
+  theme_light()
+```
+
+**What this shows:** items whose freight is under 10% of their price have a median delivery time of **`r low_freight$median_delivery_days` days** (`r low_freight$items` items), against **`r high_freight$median_delivery_days` days** for items whose freight costs more than the product (`r high_freight$items` items). A plausible explanation is that freight is priced partly by distance, so a high freight ratio often means a long trip. That makes freight a useful signal of delivery time, and freight is known at the moment of purchase.
 
 ## 3. Marketplace activity over time
 
-Seller performance should also be interpreted through time.
-
-Periods of heavier activity may place additional pressure on the marketplace's fulfillment network.
+Delivery time should also be interpreted through time, because periods of heavier activity may place additional pressure on the fulfillment network.
 
 ```{r}
 #| message: false
@@ -287,14 +443,24 @@ monthly_activity <- supply_chain_data |>
   group_by(purchase_year, purchase_month) |>
   summarise(
     total_items = n(),
+    median_delivery_days = median(delivery_days),
     on_time_rate = mean(delivery_status == "On Time") * 100,
     .groups = "drop"
   )
 
+monthly_activity
+
 peak_month <- monthly_activity |>
   arrange(desc(total_items)) |>
   head(1)
+
+slowest_month <- monthly_activity |>
+  filter(total_items >= min_items) |>
+  arrange(desc(median_delivery_days)) |>
+  head(1)
 ```
+
+**What this told me:** the table has one row per month with its item count and median delivery time. A few months at the very start and end of the data have very few items, so I only compare months with at least `r min_items` items when looking for the slowest month.
 
 ### 3.a When does marketplace activity peak?
 
@@ -320,6 +486,7 @@ ggplot(
     size = 2.7
   ) +
   facet_wrap(~ purchase_year) +
+  scale_x_continuous(breaks = 1:12) +
   labs(
     title = "Marketplace activity rises sharply as the business grows",
     subtitle = "Area shows monthly item volume while the line highlights the trend",
@@ -329,19 +496,53 @@ ggplot(
   theme_light()
 ```
 
-**What this shows:** The highest-volume period occurs in month **`r peak_month$purchase_month`** of **`r peak_month$purchase_year`**, with **`r peak_month$total_items` items**.
+**What this shows:** the highest-volume period occurs in month **`r peak_month$purchase_month`** of **`r peak_month$purchase_year`**, with **`r peak_month$total_items` items**.
 
-The on-time delivery rate during that same period was approximately **`r round(peak_month$on_time_rate, 1)`%**.
+### 3.b Does delivery time change when activity changes?
 
-This gives management a way to connect fulfillment performance with periods when the marketplace is carrying its greatest workload.
+```{r}
+monthly_activity |>
+  filter(total_items >= min_items) |>
+  ggplot(
+    aes(
+      x = purchase_month,
+      y = median_delivery_days,
+      group = 1
+    )
+  ) +
+  geom_hline(
+    yintercept = overall_performance$median_delivery_days,
+    linetype = "dashed",
+    color = "gray40"
+  ) +
+  geom_line(
+    color = "#023047",
+    linewidth = 1.2
+  ) +
+  geom_point(
+    color = "#fb8500",
+    size = 2.7
+  ) +
+  facet_wrap(~ purchase_year) +
+  scale_x_continuous(breaks = 1:12) +
+  labs(
+    title = "Delivery slowed after the November 2017 peak and stayed slow into early 2018",
+    subtitle = "Median delivery days by purchase month, months with at least 1,000 items\nDashed line = marketplace median",
+    x = "Purchase Month",
+    y = "Median Delivery Time (days)"
+  ) +
+  theme_light()
+```
 
-## 4. What drives freight cost?
+**What this shows:** during the peak month the median delivery time was **`r peak_month$median_delivery_days` days**, against **`r overall_performance$median_delivery_days` days** overall. Among months with at least `r min_items` items, the slowest was month **`r slowest_month$purchase_month`** of **`r slowest_month$purchase_year`** at **`r slowest_month$median_delivery_days` days**. Months with fewer than `r min_items` items (all of 2016 and January 2017) are left out of this chart, because one month in 2016 had only 3 items and its median would distort the scale.
 
-A seller with higher freight costs is not automatically inefficient.
+Putting 3.a and 3.b side by side, the slowest period does not sit exactly on the busiest month: it comes in the months **after** the November 2017 peak. A plausible explanation is that the backlog from the peak took time to clear, so carrier capacity was still stretched in early 2018. For management, this means delivery promises should be lengthened not only during peak season but also for the weeks that follow it.
 
-Some of the difference may be explained by the physical characteristics of the products that seller groups handle.
+## 4. Does product weight affect delivery time?
 
-### 4.a Does product weight explain freight cost?
+Heavier products may need different carriers or handling, which could slow delivery.
+
+### 4.a Does product weight relate to delivery time?
 
 ```{r}
 #| message: false
@@ -352,158 +553,182 @@ supply_chain_data |>
   ggplot(
     aes(
       x = product_weight_g,
-      y = freight_value
+      y = delivery_days
     )
   ) +
   geom_point(
     color = "#4361EE",
-    alpha = 0.12
+    alpha = 0.05
   ) +
   geom_smooth(
     color = "#F72585",
     se = FALSE,
     linewidth = 1.5
   ) +
+  coord_cartesian(ylim = c(0, 60)) +
   labs(
-    title = "Heavier products generally cost more to ship",
-    subtitle = "The highlighted trend shows the overall weight-to-freight relationship",
+    title = "Delivery time barely changes with weight, except for the heaviest items",
+    subtitle = "Each point is an item; the pink line shows the overall trend; axis cut at 60 days",
     x = "Product Weight (grams)",
-    y = "Freight Cost"
+    y = "Delivery Time (days)"
   ) +
   theme_light()
 ```
 
-**What this shows:** Freight cost generally increases as product weight increases.
+```{r}
+weight_groups <- supply_chain_data |>
+  filter(!is.na(product_weight_g)) |>
+  mutate(heavy = product_weight_g >= 5000) |>
+  group_by(heavy) |>
+  summarise(
+    items = n(),
+    median_delivery_days = median(delivery_days),
+    .groups = "drop"
+  )
 
-This means part of the freight burden is associated with product mix rather than seller performance alone.
+weight_groups
+```
+
+**What this shows:** for most items (which weigh well under 5 kg) the trend line is almost flat. It only rises for the heaviest items. Items of 5 kg or more have a median delivery time of **`r weight_groups |> filter(heavy) |> pull(median_delivery_days)` days**, against **`r weight_groups |> filter(!heavy) |> pull(median_delivery_days)` days** for lighter items. Weight is a small factor for the typical order and a larger one only for very heavy shipments.
 
 ### 4.b Does that relationship change across seller states?
 
-I then separated the four largest seller states to determine whether the same weight-to-freight pattern appears in each market.
-
-```{r}
-top_4_states <- top_8_states |>
-  head(4)
-
-top_4_state_names <- top_4_states$seller_name
-```
+I then separated the major seller states (the same 1,000-item rule) to check whether weight matters more in some states than in others.
 
 ```{r}
 #| message: false
 #| warning: false
+#| fig-height: 6
 
 supply_chain_data |>
   left_join(state_names, by = "seller_state") |>
-  filter(seller_name %in% top_4_state_names) |>
-  filter(!is.na(product_weight_g)) |>
+  filter(seller_name %in% major_state_names & !is.na(product_weight_g)) |>
   ggplot(
     aes(
       x = product_weight_g,
-      y = freight_value
+      y = delivery_days
     )
   ) +
   geom_point(
     color = "gray70",
-    alpha = 0.12
+    alpha = 0.05
   ) +
   geom_smooth(
     aes(color = seller_name),
     se = FALSE,
-    linewidth = 1.7
+    linewidth = 1.5
   ) +
+  scale_color_manual(values = state_colors) +
+  guides(color = "none") +
   facet_wrap(~ seller_name) +
-  scale_color_manual(
-    values = c(
-      "Minas Gerais" = "#F72585",
-      "Paraná" = "#F8961E",
-      "Rio de Janeiro" = "#2A9D8F",
-      "São Paulo" = "#7209B7"
-    )
-  ) +
+  coord_cartesian(ylim = c(0, 60)) +
   labs(
-    title = "The freight relationship changes across major seller states",
-    subtitle = "Each highlighted line shows the state-specific weight-to-freight pattern",
+    title = "Within each state, weight shifts delivery time only slightly",
+    subtitle = "Each panel is a major seller state\nEach line shows the state-specific trend, in the same color as Section 1.c",
     x = "Product Weight (grams)",
-    y = "Freight Cost"
-  ) +
-  guides(
-    color = "none"
+    y = "Delivery Time (days)"
   ) +
   theme_light()
 ```
 
-**What this shows:** All four major seller states show a positive relationship between product weight and freight cost, but the strength and shape of that relationship are not identical.
+**What this shows:** within each state the trend line stays fairly flat for most of the weight range, and the lines sit at similar heights across states. Neither weight nor seller state on its own separates fast and slow deliveries as clearly as the freight ratio does in Section 2.
 
-The state-specific trend lines therefore suggest that product weight explains part of freight cost, while seller location and other fulfillment factors may also contribute.
+## 5. What do the late orders look like on their own?
 
-## 5. Freight cost variation
-
-Average freight cost can hide substantial differences between individual shipments.
-
-To look beyond the average, I combined a violin plot and a boxplot for the five largest seller states.
+The `r round(100 - overall_performance$on_time_rate, 1)`% of late items are averaged away in every on-time rate, so I looked at them separately.
 
 ```{r}
-top_5_states <- top_8_states |>
-  head(5)
+late_items <- supply_chain_data |>
+  filter(delivery_status == "Late") |>
+  mutate(days_late = delivery_days - estimated_days)
 
-top_5_state_names <- top_5_states$seller_name
+late_summary <- late_items |>
+  summarise(
+    late_items = n(),
+    median_delivery_days = median(delivery_days),
+    median_days_late = median(days_late),
+    average_days_late = round(mean(days_late), 1),
+    maximum_days_late = max(days_late)
+  )
 
-highest_freight_state <- top_5_states |>
-  arrange(desc(average_freight_cost)) |>
+late_summary
+
+total_late <- nrow(late_items)
+
+late_by_state <- late_items |>
+  count(seller_state, name = "late") |>
+  right_join(
+    major_states |> select(seller_state, seller_name, total_items),
+    by = "seller_state"
+  ) |>
+  mutate(
+    late = replace_na(late, 0),
+    share_of_all_items = round(total_items / overall_performance$total_items * 100, 1),
+    share_of_late_items = round(late / total_late * 100, 1),
+    late_rate = round(late / total_items * 100, 1)
+  ) |>
+  arrange(desc(late_rate))
+
+late_by_state
+
+most_late_state <- late_by_state |>
   head(1)
 ```
 
-```{r}
-supply_chain_data |>
-  left_join(state_names, by = "seller_state") |>
-  filter(seller_name %in% top_5_state_names) |>
-  ggplot(
-    aes(
-      x = seller_name,
-      y = freight_value,
-      fill = seller_name
-    )
-  ) +
-  geom_violin(
-    alpha = 0.5
-  ) +
-  geom_boxplot(
-    width = 0.12,
-    alpha = 0.7
-  ) +
-  labs(
-    title = "Average freight cost hides large differences between shipments",
-    subtitle = "Violin shapes show the distribution while boxplots highlight center and spread",
-    x = "Seller State",
-    y = "Freight Cost",
-    fill = "Seller State"
-  ) +
-  guides(
-    fill = "none"
-  ) +
-  theme_light()
-```
+**What this told me:** the typical late item took **`r late_summary$median_delivery_days` days** to arrive, against **`r overall_performance$median_delivery_days` days** for all items, and arrived **`r late_summary$median_days_late` days** after its estimated date. The late items are the slow tail seen in the first chart. They are also not spread evenly: **`r most_late_state$seller_name`** has the highest late rate among the major states (`r most_late_state$late_rate`%), and its share of late items (`r most_late_state$share_of_late_items`%) is larger than its share of all items (`r most_late_state$share_of_all_items`%).
 
-**What this shows:** **`r highest_freight_state$seller_name`** has the highest average freight cost among the five largest seller states at approximately **`r round(highest_freight_state$average_freight_cost, 1)`**.
-
-The distributions also show that some seller states have much greater variation in freight cost than others.
-
-This distinction matters because consistently expensive shipments represent a different operational issue from a smaller number of unusually expensive orders.
+**What I did because of it:** since the late items are simply the slowest part of the same delivery-time distribution, I keep modeling `delivery_days` as a number instead of building a separate late/on-time model.
 
 ## 6. Management takeaway
 
-The exploration shows that seller performance should not be evaluated using volume, delivery performance, or freight cost in isolation.
+Management should focus most closely on seller states that combine three conditions:
 
-High-volume seller groups deserve attention because even small improvements can affect a large number of marketplace items.
+- **high volume** — at least `r min_items` items,
+- **slower delivery** — a median delivery time above the marketplace median of `r overall_performance$median_delivery_days` days, and
+- **higher freight burden** — a median freight ratio above the marketplace median of `r round(overall_performance$median_freight_ratio, 2)`.
 
-At the same time, higher freight cost should not automatically be interpreted as seller inefficiency because heavier products naturally cost more to ship.
+```{r}
+attention_states <- major_states |>
+  mutate(
+    slower_than_market = median_delivery_days > overall_performance$median_delivery_days,
+    higher_freight_burden = median_freight_ratio > overall_performance$median_freight_ratio
+  ) |>
+  select(
+    seller_name, total_items, median_delivery_days,
+    median_freight_ratio, on_time_rate,
+    slower_than_market, higher_freight_burden
+  ) |>
+  arrange(desc(median_delivery_days))
 
-Management should focus most closely on seller groups that combine:
+attention_states
 
-- high marketplace volume,
-- delivery performance below the marketplace benchmark,
-- freight burden above the marketplace benchmark,
-- substantial freight-cost variation, and
-- freight costs that cannot be fully explained by heavier products.
+meets_all <- attention_states |>
+  filter(slower_than_market & higher_freight_burden)
+```
 
-Taken together, these measures provide a more balanced way to identify which seller groups support efficient marketplace growth and where operational improvements could have the greatest impact.
+**Seller groups that meet all three conditions:** `r if (nrow(meets_all) == 0) "none of the major states meets all three conditions at once" else paste0(meets_all$seller_name, " (", format(meets_all$total_items, big.mark = ","), " items, median ", meets_all$median_delivery_days, " days, freight ratio ", meets_all$median_freight_ratio, ")", collapse = "; ")`.
+
+**What this means for management:**
+
+1. **Freight burden is the clearest signal of a slow delivery.** Median delivery time rises from `r low_freight$median_delivery_days` days for items with the lowest freight ratio to `r high_freight$median_delivery_days` days for items whose freight costs more than the product. That is a wider gap than between the fastest and slowest seller state (`r slowest_state$median_delivery_days - fastest_state$median_delivery_days` days) or between light and heavy items.
+2. **Review the state listed above first.** It handles enough volume to matter, its median delivery is slower than the marketplace, and it pays more for shipping relative to price. The gap is about one day, so the first step is to check which carriers and routes its sellers use, not to penalise them.
+3. **Do not judge states by on-time rate alone.** The on-time rates of the major states differ by only `r round(on_time_spread, 1)` points, and São Paulo shows that a fast state can still look worst on this measure because its estimates are tighter.
+4. **Use freight as an early warning.** Freight is known at checkout, so orders with a high freight ratio can be given a longer, more honest delivery promise before they ship.
+5. **Plan beyond the peak.** Delivery was slowest in the months after the November 2017 peak, so extra carrier capacity and longer promises should continue for several weeks after a high-volume period.
+
+## 7. Limitations
+
+- **What the data cannot see.** I know the seller's state but not the customer's location, the carrier, the warehouse, the distance travelled, or how many orders a seller can handle at once (seller capacity). Some of the differences between states may be caused by these hidden factors.
+- **Item level.** An order with several items counts once per item, so large orders weigh more in the item-level figures than in the order-level figures on the Data page.
+- **Late orders.** The `r round(100 - overall_performance$on_time_rate, 1)`% of late items are judged against the marketplace's own estimate. If the estimates are generous, some slow deliveries are still labelled "on time".
+- **Associations, not causes.** The charts show what goes together with longer delivery times, not what causes them.
+- **End of the data.** Median delivery time falls to about 6 days by August 2018. This is probably not a real improvement: the data ends soon after, so slow orders bought in those last months had not been delivered yet and are missing from the data. I treat the last few months with caution.
+- **Small states and months.** States and months with fewer than `r min_items` items are left out of the comparisons, so the findings say nothing about those small groups.
+
+## 8. Plan for Milestone 2
+
+- **Target:** `delivery_days` (a number, so a regression problem).
+- **Predictors:** seller state, product weight, freight value and freight ratio, product category, and purchase month. Each one follows from a finding above: state (Section 1.c), freight (Section 2), month (Section 3), weight (Section 4).
+- **Leakage check:** `delivery_status` is computed from the target (`delivery_days <= estimated_days`), and the delivery date is how `delivery_days` is measured, so neither can be used as a predictor. Every predictor must be known at the moment the order is placed.
+- **Naive baseline to beat:** predict the median delivery time for every order. On the current data that guess would be off by **`r round(mean(abs(supply_chain_data$delivery_days - overall_performance$median_delivery_days)), 1)` days on average** (mean absolute error). A model is only useful if it does better than this.
+- **Approach:** split the data with a seed, build recipes of increasing size (seller state first, then freight and weight, then category and month), and compare them on the test set.

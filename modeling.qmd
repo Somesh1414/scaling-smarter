@@ -1,18 +1,472 @@
 ---
 title: "Modeling"
+toc: true
+toc-depth: 2
+toc-title: "Modeling roadmap"
 ---
-
-<!-- TODO: Your tidymodels pipeline, following the class blueprint:
-     split with a seed, recipes of increasing size, model specifications,
-     workflows, predictions on the test set, and the metrics comparison
-     table. Interpret as you go: a metrics table without sentences is not
-     an analysis. -->
 
 ```{r}
 #| label: setup
 #| message: false
-#| eval: false
-# Change eval to true once tidyverse (and tidymodels) are installed. See the setup guide.
+#| warning: false
+
 library(tidyverse)
 library(tidymodels)
+library(janitor)
+library(corrplot)
+library(rpart.plot)
+
+# Print every column of a table instead of hiding some under "more variables"
+options(width = 200)
+
+orders <- read_csv("data/orders.csv")
+order_items <- read_csv("data/order_items.csv")
+products <- read_csv("data/products.csv")
+sellers <- read_csv("data/sellers.csv")
+
+orders_clean <- orders |>
+  filter(order_status == "delivered" & !is.na(delivery_days))
+
+supply_chain_data <- orders_clean |>
+  left_join(order_items, by = "order_id") |>
+  left_join(sellers, by = "seller_id") |>
+  left_join(products, by = "product_id") |>
+  mutate(
+    freight_ratio = freight_value / price
+  )
 ```
+
+**Goal:** predict `delivery_days`, the number of days between purchase and delivery, using only information that is available **at the moment the order is placed**.
+
+Because `delivery_days` is a number, this is a **regression** problem. I predict delivery time in plain days (no log transformation), so every error metric on this page reads directly as "days off". The page follows the class blueprint: prepare the data, check correlations, split with a seed, build recipes of increasing size, specify several models, fit them in workflows, predict the test set, and compare the models with RMSE, MAE and R².
+
+## 1. Preparing the modeling data
+
+```{r}
+model_data <- supply_chain_data |>
+  clean_names() |>
+  filter(order_item_id == 1 & !is.na(product_weight_g)) |>
+  mutate(
+    product_category_name = replace_na(product_category_name, "unknown"),
+    purchase_month = factor(purchase_month)
+  ) |>
+  select(
+    delivery_days,
+    seller_state, freight_value, freight_ratio, price, product_weight_g,
+    product_category_name, purchase_month, estimated_days
+  )
+
+glimpse(model_data)
+```
+
+**What this did and why:**
+
+- **One row per order.** On the Exploration page the data was at the item level, so an order with three items carried its `delivery_days` three times. If I split that data randomly, copies of the same order could land in both the training and the test set, and the model would be tested on orders it had already seen. Keeping only the first item of each order (`order_item_id == 1`) gives one row per order and avoids that leak.
+- **Missing weight.** Orders whose product has no weight are removed (`!is.na(product_weight_g)`), because a model cannot use a missing number. Both conditions go into one `filter()` with `&`.
+- **Missing category.** Products with no category are labelled "unknown" instead of being dropped, because only the label is missing, not the order.
+- **Month as a category.** `purchase_month` is turned into a factor, because month 12 is not "twelve times" month 1. Each month gets its own effect.
+- **Only predictors known at purchase.** `delivery_status` (calculated from the target) and the delivery date (how the target is measured) are not selected, so they cannot leak the answer into the model.
+
+The modeling dataset has **`r nrow(model_data)` orders** and `r ncol(model_data) - 1` candidate predictors.
+
+## 2. Which numeric variables move with delivery time?
+
+```{r}
+correlation_matrix <- model_data |>
+  select(delivery_days, freight_value, freight_ratio, price, product_weight_g, estimated_days) |>
+  cor(use = "complete.obs")
+
+correlation_matrix |>
+  corrplot()
+
+delivery_correlations <- tibble(
+  variable = rownames(correlation_matrix),
+  correlation_with_delivery_days = round(correlation_matrix[, "delivery_days"], 3)
+) |>
+  filter(variable != "delivery_days") |>
+  arrange(desc(abs(correlation_with_delivery_days)))
+
+delivery_correlations
+```
+
+**What this told me:** the variable most correlated with `delivery_days` is **`r delivery_correlations$variable[1]`** (`r delivery_correlations$correlation_with_delivery_days[1]`). `r sum(delivery_correlations$correlation_with_delivery_days > 0)` of the `r nrow(delivery_correlations)` correlations are positive, so for those variables a higher value goes with a longer delivery. None of them is close to 1, so no single number predicts delivery time on its own, which is why the recipes below combine several predictors.
+
+**What I did because of it:** I kept all of them as candidates. `freight_value` and `freight_ratio` are related (one is built from the other), so I only add them together in the larger recipes and check the linear models for warnings.
+
+## 3. Splitting the data
+
+```{r}
+set.seed(123)
+delivery_split <- initial_split(model_data, prop = 0.75)
+delivery_train <- training(delivery_split)
+delivery_test <- testing(delivery_split)
+
+tibble(
+  set = c("Training", "Test"),
+  orders = c(nrow(delivery_train), nrow(delivery_test))
+)
+```
+
+**What this did:** 75% of the orders are used to fit the models and the other 25% are kept aside. Every model is judged only on the test orders, which it has never seen. `set.seed(123)` makes the split reproducible, so the numbers on this page are the same every time the site is rendered.
+
+## 4. Recipes of increasing size
+
+Each recipe adds one group of predictors that the Exploration page suggested, so I can see how much each group improves the predictions.
+
+```{r}
+# Recipe 1: where the seller ships from (Exploration Section 1.c)
+recipe1 <- recipe(delivery_days ~ seller_state, data = delivery_train) |>
+  step_other(seller_state, threshold = 0.01) |>
+  step_dummy(all_nominal_predictors())
+
+# Recipe 2: + what is shipped and what it costs to ship (Sections 2 and 4)
+recipe2 <- recipe(delivery_days ~ seller_state + freight_value + freight_ratio +
+                    price + product_weight_g, data = delivery_train) |>
+  step_other(seller_state, threshold = 0.01) |>
+  step_normalize(all_numeric_predictors()) |>
+  step_dummy(all_nominal_predictors())
+
+# Recipe 3: + product category and purchase month (Section 3)
+recipe3 <- recipe(delivery_days ~ seller_state + freight_value + freight_ratio +
+                    price + product_weight_g + product_category_name +
+                    purchase_month, data = delivery_train) |>
+  step_other(seller_state, product_category_name, threshold = 0.01) |>
+  step_normalize(all_numeric_predictors()) |>
+  step_dummy(all_nominal_predictors())
+
+# Recipe 4: + the marketplace's own delivery estimate
+recipe4 <- recipe(delivery_days ~ seller_state + freight_value + freight_ratio +
+                    price + product_weight_g + product_category_name +
+                    purchase_month + estimated_days, data = delivery_train) |>
+  step_other(seller_state, product_category_name, threshold = 0.01) |>
+  step_normalize(all_numeric_predictors()) |>
+  step_dummy(all_nominal_predictors())
+
+# Recipe 5: same predictors as recipe 4 for the decision tree,
+# without normalizing or dummies so the tree splits read in real units
+recipe5_tree <- recipe(delivery_days ~ seller_state + freight_value + freight_ratio +
+                         price + product_weight_g + product_category_name +
+                         purchase_month + estimated_days, data = delivery_train) |>
+  step_other(seller_state, product_category_name, threshold = 0.01)
+
+recipe4
+```
+
+What each step does:
+
+- `step_other(threshold = 0.01)` groups every seller state and product category with less than 1% of the training orders into one "other" level. This is the same idea as the minimum-size rule on the Exploration page: tiny groups do not get their own estimate.
+- `step_normalize(all_numeric_predictors())` puts every number on the same scale (mean 0, sd 1), so weight in grams and freight in currency can be compared.
+- `step_dummy(all_nominal_predictors())` turns each category into 0/1 columns that a regression can use.
+
+`estimated_days` is only added in recipe 4. It is known at checkout, so it is not leakage, but it is the marketplace's own forecast. Adding it last shows how much the model learns from my predictors before it is given the existing estimate.
+
+As the class recommends, I prepped and baked the largest recipe to check that the steps did what I expected:
+
+```{r}
+recipe4 |>
+  prep() |>
+  bake(new_data = NULL) |>
+  glimpse()
+```
+
+**What this told me:** the baked data has only numeric columns: the normalized numbers, the dummy columns for each kept state, category and month, and the outcome `delivery_days`, which is left in days. The small states and categories now appear as a single `other` dummy.
+
+## 5. Model specifications
+
+```{r}
+linear_mod_reg <- linear_reg() |>
+  set_engine("lm") |>
+  set_mode("regression")
+
+linear_mod_ridge <- linear_reg(penalty = 0.1, mixture = 0) |>
+  set_engine("glmnet") |>
+  set_mode("regression")
+
+linear_mod_lasso <- linear_reg(penalty = 0.1, mixture = 1) |>
+  set_engine("glmnet") |>
+  set_mode("regression")
+
+decision_tree_mod <- decision_tree() |>
+  set_engine("rpart") |>
+  set_mode("regression")
+```
+
+- **Linear regression:** the simplest model, easy to interpret, used with all four recipes so the effect of adding predictors is clear.
+- **Ridge regression** (`mixture = 0`): shrinks all coefficients a little, which helps when predictors are related (like the two freight variables).
+- **Lasso regression** (`mixture = 1`): can shrink some coefficients all the way to zero, which drops predictors that add little.
+- **Decision tree:** can capture non-linear patterns, such as delivery time jumping only for very heavy items or certain months.
+
+## 6. Fitting the workflows
+
+Each workflow combines one recipe with one model and is fitted on the training orders only.
+
+```{r}
+recipe1_workflow_reg <- workflow() |>
+  add_recipe(recipe1) |>
+  add_model(linear_mod_reg) |>
+  fit(data = delivery_train)
+
+recipe2_workflow_reg <- workflow() |>
+  add_recipe(recipe2) |>
+  add_model(linear_mod_reg) |>
+  fit(data = delivery_train)
+
+recipe3_workflow_reg <- workflow() |>
+  add_recipe(recipe3) |>
+  add_model(linear_mod_reg) |>
+  fit(data = delivery_train)
+
+recipe4_workflow_reg <- workflow() |>
+  add_recipe(recipe4) |>
+  add_model(linear_mod_reg) |>
+  fit(data = delivery_train)
+
+recipe4_workflow_ridge <- workflow() |>
+  add_recipe(recipe4) |>
+  add_model(linear_mod_ridge) |>
+  fit(data = delivery_train)
+
+recipe4_workflow_lasso <- workflow() |>
+  add_recipe(recipe4) |>
+  add_model(linear_mod_lasso) |>
+  fit(data = delivery_train)
+
+recipe5_workflow_dt <- workflow() |>
+  add_recipe(recipe5_tree) |>
+  add_model(decision_tree_mod) |>
+  fit(data = delivery_train)
+```
+
+## 7. Predicting the test set and comparing the models
+
+```{r}
+recipe1_predictions_reg <- predict(recipe1_workflow_reg, new_data = delivery_test) |>
+  bind_cols(delivery_test) |>
+  mutate(model = "1. Linear regression, recipe 1 (seller state)")
+
+recipe2_predictions_reg <- predict(recipe2_workflow_reg, new_data = delivery_test) |>
+  bind_cols(delivery_test) |>
+  mutate(model = "2. Linear regression, recipe 2 (+ freight, price, weight)")
+
+recipe3_predictions_reg <- predict(recipe3_workflow_reg, new_data = delivery_test) |>
+  bind_cols(delivery_test) |>
+  mutate(model = "3. Linear regression, recipe 3 (+ category, month)")
+
+recipe4_predictions_reg <- predict(recipe4_workflow_reg, new_data = delivery_test) |>
+  bind_cols(delivery_test) |>
+  mutate(model = "4. Linear regression, recipe 4 (+ estimated days)")
+
+recipe4_predictions_ridge <- predict(recipe4_workflow_ridge, new_data = delivery_test) |>
+  bind_cols(delivery_test) |>
+  mutate(model = "5. Ridge regression, recipe 4")
+
+recipe4_predictions_lasso <- predict(recipe4_workflow_lasso, new_data = delivery_test) |>
+  bind_cols(delivery_test) |>
+  mutate(model = "6. Lasso regression, recipe 4")
+
+recipe5_predictions_dt <- predict(recipe5_workflow_dt, new_data = delivery_test) |>
+  bind_cols(delivery_test) |>
+  mutate(model = "7. Decision tree, recipe 5")
+
+all_predictions <- bind_rows(
+  recipe1_predictions_reg, recipe2_predictions_reg, recipe3_predictions_reg,
+  recipe4_predictions_reg, recipe4_predictions_ridge, recipe4_predictions_lasso,
+  recipe5_predictions_dt
+)
+
+all_predictions |>
+  select(model, delivery_days, .pred) |>
+  head(5)
+```
+
+Each row now holds the actual `delivery_days` of a test order and the model's prediction (`.pred`). Next I score every model with `metrics()`.
+
+```{r}
+all_models_metrics <- all_predictions |>
+  group_by(model) |>
+  metrics(truth = delivery_days, estimate = .pred) |>
+  ungroup()
+```
+
+Two reference points make the numbers meaningful:
+
+- **Naive baseline:** predict the training median for every order. This is the "model" to beat from the Exploration page plan.
+- **Marketplace estimate:** use `estimated_days` itself as the prediction. This shows how far the promise shown to customers is from the real delivery time.
+
+```{r}
+train_median <- median(delivery_train$delivery_days)
+
+reference_metrics <- tibble(
+  model = c("0a. Naive baseline (training median)", "0b. Marketplace estimate (estimated_days)"),
+  mae = c(
+    mean(abs(delivery_test$delivery_days - train_median)),
+    mean(abs(delivery_test$delivery_days - delivery_test$estimated_days))
+  ),
+  rmse = c(
+    sqrt(mean((delivery_test$delivery_days - train_median)^2)),
+    sqrt(mean((delivery_test$delivery_days - delivery_test$estimated_days)^2))
+  ),
+  rsq = c(NA, NA)
+)
+
+model_comparison <- all_models_metrics |>
+  select(model, .metric, .estimate) |>
+  pivot_wider(names_from = .metric, values_from = .estimate) |>
+  bind_rows(reference_metrics) |>
+  mutate(
+    mae = round(mae, 2),
+    rmse = round(rmse, 2),
+    rsq = round(rsq, 3)
+  ) |>
+  arrange(mae)
+
+model_comparison
+```
+
+```{r}
+#| include: false
+best_model <- model_comparison |>
+  filter(!is.na(rsq)) |>
+  slice_min(mae, n = 1, with_ties = FALSE)
+
+worst_model <- model_comparison |>
+  filter(!is.na(rsq)) |>
+  slice_max(mae, n = 1, with_ties = FALSE)
+
+baseline <- model_comparison |>
+  filter(model == "0a. Naive baseline (training median)")
+
+estimate_reference <- model_comparison |>
+  filter(model == "0b. Marketplace estimate (estimated_days)")
+
+improvement <- round((baseline$mae - best_model$mae) / baseline$mae * 100, 1)
+
+# MAE of one model, looked up by the number at the start of its name
+mae_of <- function(number) {
+  model_comparison |>
+    filter(str_starts(model, number)) |>
+    pull(mae)
+}
+```
+
+**How to read the table:** MAE is the average number of days a prediction is off, RMSE is similar but punishes large misses more, and R² is the share of the variation in delivery time the model explains. Lower MAE and RMSE are better; higher R² is better. The table is sorted from the lowest MAE.
+
+**What this told me:**
+
+- The best model is **`r best_model$model`**, with an MAE of **`r best_model$mae` days**, an RMSE of `r best_model$rmse` and an R² of `r best_model$rsq`.
+- The naive baseline is off by `r baseline$mae` days on average, so the best model cuts the typical error by **`r improvement`%**.
+- The worst model is **`r worst_model$model`** (MAE `r worst_model$mae`), which confirms Exploration Section 1.c: seller state on its own explains very little.
+- Using the marketplace's own estimate as the prediction is off by **`r estimate_reference$mae` days** on average, far more than any model. The estimates are built to be safe, not accurate, so they are a poor guide to when an order will really arrive.
+- Even the best R² is modest. Delivery time depends on things this data cannot see (the customer's location, the carrier, seller capacity), so a large part of the variation stays unexplained.
+
+**What the recipes of increasing size show:**
+
+- **Recipes 1 and 2 do not beat the naive baseline on MAE** (`r mae_of("1.")` and `r mae_of("2.")` days against `r baseline$mae`), and their R² is close to 0. A plausible reason: linear regression aims at the *average* delivery time (about 12 days), while the baseline guesses the *median* (10 days). Because delivery time is skewed, the median is closer to most orders, so it is hard to beat on MAE with predictors that carry little information. Seller state and shipment details alone are not enough.
+- **Recipe 3 is the first to beat the baseline** (`r mae_of("3.")` days). Adding product category and purchase month helps, which matches the monthly pattern on the Exploration page.
+- **Recipe 4 gives the biggest improvement** (`r mae_of("4.")` days). The marketplace's estimate is the strongest single predictor (it was also the most correlated variable in Section 2). The estimate is probably built from information my data does not have, such as the customer's location, so including it lets the model use that information indirectly.
+- **Ridge and lasso give almost exactly the same results as linear regression.** With `r nrow(delivery_train)` training orders and only a few dozen columns, there is little overfitting for regularization to correct. Following the class rule of simplicity (Occam's razor), when models perform the same the simpler one is preferred, so **plain linear regression with recipe 4 is my final model**. The decision tree is close behind (`r mae_of("7.")` days) and is the easiest model to explain visually (Section 9.b).
+
+## 8. How good are the best and worst models? Diagnostic charts
+
+Following Week 12, I overlaid the best and worst models in the two diagnostic charts. Both charts are cut at 60 days so the bulk of the orders is visible; the slower orders are still included in every metric.
+
+### 8.a Predicted versus actual
+
+```{r}
+best_and_worst <- all_predictions |>
+  filter(model %in% c(best_model$model, worst_model$model)) |>
+  mutate(model_type = if_else(model == best_model$model, "Best Model", "Worst Model"))
+
+ggplot(best_and_worst, aes(x = delivery_days, y = .pred, color = model_type)) +
+  geom_point(alpha = 0.15) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "black") +
+  scale_color_manual(values = c("Best Model" = "darkblue", "Worst Model" = "darkred")) +
+  coord_cartesian(xlim = c(0, 60), ylim = c(0, 60)) +
+  labs(
+    title = "The best model follows actual delivery time; the worst barely moves",
+    subtitle = "Each point is a test order; dashed line = perfect prediction",
+    x = "Actual Delivery Time (days)",
+    y = "Predicted Delivery Time (days)",
+    color = "Model"
+  ) +
+  theme_light()
+```
+
+**What this shows:** the worst model's predictions sit in a narrow horizontal band around 12 days. It gives almost the same answer for every order, because seller state alone carries very little information. The best model's points spread along the diagonal, so it does respond to differences between orders. For very fast orders (left side) the points sit above the line, so the models over-predict them, and for slow orders (right side) both models fall below the line, which means they **under-predict** the slowest deliveries. Predictions are pulled toward the middle. The long tail seen on the Exploration page is the hardest part to predict.
+
+### 8.b Residuals
+
+```{r}
+ggplot(best_and_worst, aes(x = .pred, y = delivery_days - .pred, color = model_type)) +
+  geom_point(alpha = 0.15) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  scale_color_manual(values = c("Best Model" = "blue", "Worst Model" = "red")) +
+  coord_cartesian(ylim = c(-30, 60)) +
+  labs(
+    title = "Large errors are almost all late surprises, not early ones",
+    subtitle = "Residual = actual minus predicted days; above zero = order arrived later than predicted",
+    x = "Predicted Delivery Time (days)",
+    y = "Residual (days)",
+    color = "Model"
+  ) +
+  theme_light()
+```
+
+**What this shows:** most residuals sit close to zero, but the cloud is not symmetric. The large residuals are almost all **above** zero: orders that arrived much later than predicted. A model cannot be early by 30 days when most deliveries take around 10, but it can be late by 30. The sharp diagonal edge at the bottom of the cloud has the same cause: delivery time cannot be below 0 days, so a model that predicts 15 days can be at most 15 days too high. This is the skew of `delivery_days` showing up in the errors, and it means the model is most reliable for typical orders and least reliable for the rare very slow ones.
+
+## 9. Interpreting the models
+
+### 9.a Linear regression with recipe 4
+
+Linear regression with recipe 4 is my final model: it has the lowest error, and it is the easiest model to explain.
+
+```{r}
+recipe4_workflow_reg |>
+  tidy() |>
+  filter(term != "(Intercept)") |>
+  mutate(
+    estimate = round(estimate, 2),
+    p.value = round(p.value, 4)
+  ) |>
+  arrange(desc(abs(estimate))) |>
+  select(term, estimate, p.value) |>
+  head(15)
+```
+
+**How to read the coefficients:** `delivery_days` is in plain days, so each estimate is in days.
+
+- For a **numeric predictor** (normalized), the estimate is how many days delivery changes when that predictor rises by one standard deviation, holding the others constant. A positive value means longer delivery.
+- For a **dummy** (for example `purchase_month_X11` or `seller_state_PR`), the estimate is how many days longer or shorter that group's deliveries are compared with the reference group (month 1, or the first seller state alphabetically), holding the others constant.
+- A p-value below 0.05 means the effect is unlikely to be due to chance. A p-value shown as 0 is below 0.0001 after rounding.
+
+**What this told me:**
+
+- **Purchase month has the largest effects.** Compared with January, orders placed in February, March and November take about 3 days longer, while orders placed in June, July and August arrive about 2 to 4 days faster. This matches Exploration Section 3: the months around and after the November peak are the slowest.
+- **The marketplace estimate matters, but it is not everything.** One standard deviation more in `estimated_days` adds about 3 days to the predicted delivery, holding the other predictors constant.
+- **Freight value adds about 1.5 days per standard deviation**, which supports the freight finding from Exploration Section 2: more expensive shipping usually means a longer trip.
+- **Some categories differ.** Office furniture (`moveis_escritorio`) takes about 4 days longer than the reference category (the one without its own dummy column), likely because large, heavy items need different carriers.
+- **Seller state matters less than month.** Rio Grande do Sul (`seller_state_RS`) is the only state in the top 15, about 2 days faster than the reference state.
+
+### 9.b The decision tree
+
+```{r}
+#| fig-height: 6
+
+tree_model <- extract_fit_parsnip(recipe5_workflow_dt)$fit
+rpart.plot(tree_model, roundint = FALSE)
+```
+
+**How to read the tree:** the top box is all training orders and their average delivery time. Each split sends orders left when the condition is true and right when it is false, and each final box shows the predicted delivery time and the share of orders that end up there. The variable used for the first split is the one that separates fast and slow deliveries best. Because recipe 5 does not normalize, every split is in real units (days, grams, currency).
+
+**What this told me:**
+
+- **The first split is the marketplace estimate.** Orders with an estimate under 20 days (32% of orders) take about 7 days on average, against about 14 days for the rest. The model agrees that the estimate carries the most information.
+- **For the longer-estimate orders, the next split is the month.** Orders placed between April and October average about 12 days, while orders placed from November to March average about 17 days, which is the same seasonal slowdown as Exploration Section 3.
+- **The slowest group is defined by freight.** In the November–March orders, those with a freight value of 15 or more average about **18 days** and make up 23% of orders. This is the clearest profile of a slow delivery in the whole analysis: a long estimate, a winter or peak-season purchase, and higher freight.
+
+## 10. What the model means for the business
+
+- **A usable internal forecast.** The best model predicts delivery time with an average error of `r best_model$mae` days, against `r estimate_reference$mae` days for the current estimate. Operations teams could use it to see which orders are likely to be slow at checkout, while the customer-facing promise stays safe.
+- **Where to focus.** Both the regression and the tree point to the same two drivers found in the Exploration: **season** (November to March is slowest) and **freight** (higher freight means longer delivery). Orders that combine a long estimate, a peak-season purchase and high freight average about 18 days, so these are the orders to flag for carrier capacity and customer communication.
+- **Which model to use.** Linear regression with recipe 4 has the lowest error and gives clear coefficients; the decision tree is almost as accurate and gives simple rules managers can apply without a computer.
+- **Limits.** The model under-predicts the slowest orders and its R² is modest, because the data has no customer location, carrier or seller capacity. Adding the customer's state would be the most valuable next step.
