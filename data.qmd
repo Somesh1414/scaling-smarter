@@ -1,5 +1,6 @@
 ---
 title: "Data"
+subtitle: "Cleaning and combining four datasets into 110,189 delivered items"
 toc: true
 toc-depth: 2
 toc-title: "Data roadmap"
@@ -61,9 +62,13 @@ original_dimensions <- tibble(
 original_dimensions
 ```
 
-**What this told me:** the order-items dataset has `r nrow(order_items) - nrow(orders)` more rows than the orders dataset, so some orders contain more than one item.
+::: {.callout-note title="What this told me"}
+the order-items dataset has `r nrow(order_items) - nrow(orders)` more rows than the orders dataset, so some orders contain more than one item.
+:::
 
-**What I did because of it:** I knew that joining items onto orders would increase the number of rows, so I checked the row count again after the join (see Final dataset dimensions).
+::: {.callout-tip title="What I did because of it"}
+I knew that joining items onto orders would increase the number of rows, so I checked the row count again after the join (see Final dataset dimensions).
+:::
 
 ## Data structure
 
@@ -75,7 +80,9 @@ I reviewed the structure of each dataset to understand the available variables a
 glimpse(orders)
 ```
 
-**What this told me:** the date columns were read as date-times and `delivery_days` and `estimated_days` are already numeric, so the outcome needs no type conversion. `purchase_year` and `purchase_month` are also ready to use for the time analysis.
+::: {.callout-note title="What this told me"}
+the date columns were read as date-times and `delivery_days` and `estimated_days` are already numeric, so the outcome needs no type conversion. `purchase_year` and `purchase_month` are also ready to use for the time analysis.
+:::
 
 ### Order items
 
@@ -83,7 +90,9 @@ glimpse(orders)
 glimpse(order_items)
 ```
 
-**What this told me:** each row links an order to one product and one seller, with the item's `price` and `freight_value`. `seller_id` is the column that lets me attach seller location to each delivery.
+::: {.callout-note title="What this told me"}
+each row links an order to one product and one seller, with the item's `price` and `freight_value`. `seller_id` is the column that lets me attach seller location to each delivery.
+:::
 
 ### Products
 
@@ -91,7 +100,9 @@ glimpse(order_items)
 glimpse(products)
 ```
 
-**What this told me:** product weight and dimensions are numeric. Two column names (`product_name_lenght`, `product_description_lenght`) are misspelled in the source data; I kept them as they are because I do not use them.
+::: {.callout-note title="What this told me"}
+product weight and dimensions are numeric. Two column names (`product_name_lenght`, `product_description_lenght`) are misspelled in the source data; I kept them as they are because I do not use them.
+:::
 
 ### Sellers
 
@@ -99,7 +110,9 @@ glimpse(products)
 glimpse(sellers)
 ```
 
-**What this told me:** seller location is stored as a two-letter state code (`seller_state`). On the Exploration page I add full state names so the charts are readable.
+::: {.callout-note title="What this told me"}
+seller location is stored as a two-letter state code (`seller_state`). On the Exploration page I add full state names so the charts are readable.
+:::
 
 ## Missing values
 
@@ -124,7 +137,9 @@ missing_summary <- tibble(
 missing_summary
 ```
 
-**What this told me:** only the orders and products datasets contain missing values, so I looked more closely at which variables are affected.
+::: {.callout-note title="What this told me"}
+only the orders and products datasets contain missing values, so I looked more closely at which variables are affected.
+:::
 
 ### Missing values in orders
 
@@ -138,7 +153,9 @@ orders_missing <- tibble(
 orders_missing
 ```
 
-**What this told me:** the missing values are in the delivery date and in `delivery_days`, which is my outcome. To understand why, I split them by order status.
+::: {.callout-note title="What this told me"}
+the missing values are in the delivery date and in `delivery_days`, which is my outcome. To understand why, I split them by order status.
+:::
 
 ```{r}
 missing_by_status <- orders |>
@@ -157,9 +174,13 @@ delivered_without_days <- orders |>
   nrow()
 ```
 
-**What this told me:** almost all missing delivery times belong to orders that were never delivered (shipped, canceled, unavailable and so on), so the delivery never happened. Only `r delivered_without_days` orders are marked "delivered" but have no delivery date.
+::: {.callout-note title="What this told me"}
+almost all missing delivery times belong to orders that were never delivered (shipped, canceled, unavailable and so on), so the delivery never happened. Only `r delivered_without_days` orders are marked "delivered" but have no delivery date.
+:::
 
-**What I did because of it:** I keep only delivered orders that have a delivery time (see Cleaning the order data). I do not fill in the missing values, because a delivery time for an order that never arrived would be invented.
+::: {.callout-tip title="What I did because of it"}
+I keep only delivered orders that have a delivery time (see Cleaning the order data). I do not fill in the missing values, because a delivery time for an order that never arrived would be invented.
+:::
 
 ### Missing values in products
 
@@ -173,9 +194,13 @@ products_missing <- tibble(
 products_missing
 ```
 
-**What this told me:** the category and description fields are missing for the same products, and only `r sum(is.na(products$product_weight_g))` products are missing their weight and dimensions.
+::: {.callout-note title="What this told me"}
+the category and description fields are missing for the same products, and only `r sum(is.na(products$product_weight_g))` products are missing their weight and dimensions.
+:::
 
-**What I did because of it:** I kept these records because those variables are not required for every part of the analysis. For analyses involving product weight, records with missing weight are excluded only from that specific analysis rather than from the full dataset.
+::: {.callout-tip title="What I did because of it"}
+I kept these records because those variables are not required for every part of the analysis. For analyses involving product weight, records with missing weight are excluded only from that specific analysis rather than from the full dataset.
+:::
 
 ## Duplicate rows
 
@@ -200,9 +225,13 @@ duplicate_summary <- tibble(
 duplicate_summary
 ```
 
-**What this told me:** none of the four datasets contains a complete duplicate row.
+::: {.callout-note title="What this told me"}
+none of the four datasets contains a complete duplicate row.
+:::
 
-**What I did because of it:** no records needed to be removed because of duplication.
+::: {.callout-tip title="What I did because of it"}
+no records needed to be removed because of duplication.
+:::
 
 ## Cleaning the order data
 
@@ -234,9 +263,13 @@ cleaning_summary <- tibble(
 cleaning_summary
 ```
 
-**What this told me:** this cleaning step removed **`r nrow(orders) - nrow(orders_clean)` rows** (`r round((nrow(orders) - nrow(orders_clean)) / nrow(orders) * 100, 1)`% of all orders). These are the undelivered orders and the delivered orders with no delivery date found above.
+::: {.callout-note title="What this told me"}
+this cleaning step removed **`r nrow(orders) - nrow(orders_clean)` rows** (`r round((nrow(orders) - nrow(orders_clean)) / nrow(orders) * 100, 1)`% of all orders). These are the undelivered orders and the delivered orders with no delivery date found above.
+:::
 
-**Why:** the business question is about how long delivered orders take. An order without a delivery time has no outcome to explain.
+::: {.callout-tip title="Why"}
+the business question is about how long delivered orders take. An order without a delivery time has no outcome to explain.
+:::
 
 ## The outcome: delivery_days
 
@@ -259,14 +292,16 @@ delivery_days_summary <- orders_clean |>
 delivery_days_summary
 ```
 
-**What this told me:**
-
+::: {.callout-note title="What this told me"}
 - **Skew:** the average (`r delivery_days_summary$average` days) is above the median (`r delivery_days_summary$median` days), so the distribution is skewed to the right. A minority of slow orders pulls the average up.
 - **Spread:** a standard deviation of `r delivery_days_summary$sd` days is large compared with the median, so delivery time varies a lot from order to order.
 - **Extremes:** `r delivery_days_summary$over_30_days` orders took more than 30 days and `r delivery_days_summary$over_60_days` took more than 60. The maximum of `r delivery_days_summary$maximum` days is a single order, so it says nothing on its own about the typical customer.
 - **Zeros:** `r delivery_days_summary$zero_day_orders` orders were delivered on the day they were bought. No order has a negative delivery time.
+:::
 
-**What I did because of it:** I kept the slow orders and the same-day orders because they are real deliveries, and the slow ones are the ones customers complain about. Because of the skew, the Exploration page compares groups by their **median** and uses distributions (boxplots and violins) instead of averages alone.
+::: {.callout-tip title="What I did because of it"}
+I kept the slow orders and the same-day orders because they are real deliveries, and the slow ones are the ones customers complain about. Because of the skew, the Exploration page compares groups by their **median** and uses distributions (boxplots and violins) instead of averages alone.
+:::
 
 ## Creating delivery status
 
@@ -299,7 +334,9 @@ on_time_percent <- delivery_status_summary |>
   pull(percent)
 ```
 
-**What this told me:** the label is heavily imbalanced: `r on_time_percent`% of orders are on time and only `r 100 - on_time_percent`% are late.
+::: {.callout-note title="What this told me"}
+the label is heavily imbalanced: `r on_time_percent`% of orders are on time and only `r 100 - on_time_percent`% are late.
+:::
 
 That imbalance affects every on-time comparison:
 
@@ -307,7 +344,9 @@ That imbalance affects every on-time comparison:
 - A rule that simply called every order "on time" would already be right `r round(on_time_percent)`% of the time, so a high on-time rate on its own does not show good performance.
 - "On time" is judged against the marketplace's own estimate, so a group can look reliable just because its estimates are generous.
 
-**What I did because of it:** I use `delivery_days`, not the on-time label, as the outcome. On the Exploration page the main comparison between seller states is a distribution of `delivery_days` by state, which does not depend on the on-time split. I also look at the late orders on their own.
+::: {.callout-tip title="What I did because of it"}
+I use `delivery_days`, not the on-time label, as the outcome. On the Exploration page the main comparison between seller states is a distribution of `delivery_days` by state, which does not depend on the on-time split. I also look at the late orders on their own.
+:::
 
 ## Building the analytical dataset
 
@@ -358,14 +397,16 @@ freight_ratio_summary <- supply_chain_data |>
 freight_ratio_summary
 ```
 
-**What this told me:**
-
+::: {.callout-note title="What this told me"}
 - The **median** of `r freight_ratio_summary$median` means a typical item pays about `r round(freight_ratio_summary$median * 100)`% of its price in shipping.
 - The **average** of `r freight_ratio_summary$average` is higher than the median, so the ratio is skewed to the right: a group of items pays much more in shipping relative to their price than the typical item does.
 - The **sd** of `r freight_ratio_summary$sd` is large compared with the median, so the ratio varies a lot from item to item.
 - The **minimum** of `r freight_ratio_summary$minimum` means some items shipped for free. The **maximum** of `r freight_ratio_summary$maximum` is one shipment of a very cheap item, so it is not a pattern.
+:::
 
-**What I did because of it:** I kept all items, including the extreme ratios, because they are real shipments. On the Exploration page I compare `freight_ratio` groups using delivery-time distributions instead of the average ratio alone.
+::: {.callout-tip title="What I did because of it"}
+I kept all items, including the extreme ratios, because they are real shipments. On the Exploration page I compare `freight_ratio` groups using delivery-time distributions instead of the average ratio alone.
+:::
 
 ## Final dataset dimensions
 
@@ -390,9 +431,13 @@ final_dimensions <- tibble(
 final_dimensions
 ```
 
-**What this told me:** the final dataset has `r nrow(supply_chain_data) - nrow(orders_clean)` more rows than the cleaned orders dataset because one order can contain multiple items. The final dataset is therefore analyzed at the **order-item level**.
+::: {.callout-note title="What this told me"}
+the final dataset has `r nrow(supply_chain_data) - nrow(orders_clean)` more rows than the cleaned orders dataset because one order can contain multiple items. The final dataset is therefore analyzed at the **order-item level**.
+:::
 
-**What I did because of it:** at the item level, an order with three items carries its `delivery_days` three times. That is why the on-time rate on the Exploration page (calculated on items) can differ slightly from the `r on_time_percent`% above (calculated on orders). I state which level each number uses.
+::: {.callout-tip title="What I did because of it"}
+at the item level, an order with three items carries its `delivery_days` three times. That is why the on-time rate on the Exploration page (calculated on items) can differ slightly from the `r on_time_percent`% above (calculated on orders). I state which level each number uses.
+:::
 
 ## Final dataset structure
 
@@ -400,7 +445,9 @@ final_dimensions
 glimpse(supply_chain_data)
 ```
 
-**What this told me:** the final table contains the outcome (`delivery_days`), the seller's location (`seller_state`), freight and price (`freight_value`, `price`, `freight_ratio`), product weight, and purchase timing in one place, which is everything the Exploration page needs.
+::: {.callout-note title="What this told me"}
+the final table contains the outcome (`delivery_days`), the seller's location (`seller_state`), freight and price (`freight_value`, `price`, `freight_ratio`), product weight, and purchase timing in one place, which is everything the Exploration page needs.
+:::
 
 ## Numeric and text columns
 
@@ -426,9 +473,13 @@ numeric_ranges
 zero_weight_items <- sum(supply_chain_data$product_weight_g == 0, na.rm = TRUE)
 ```
 
-**What this told me:** no numeric column has negative values. `r zero_weight_items` items have a product weight of 0 g, which cannot be physically true and is most likely a recording error. Every column has a maximum far above its median, so they all have long right tails, which is another reason to use medians and distributions when comparing groups.
+::: {.callout-note title="What this told me"}
+no numeric column has negative values. `r zero_weight_items` items have a product weight of 0 g, which cannot be physically true and is most likely a recording error. Every column has a maximum far above its median, so they all have long right tails, which is another reason to use medians and distributions when comparing groups.
+:::
 
-**What I did because of it:** the 0 g items are too few to change any result, so I kept them, but I treat weight as approximate when reading the weight charts.
+::: {.callout-tip title="What I did because of it"}
+the 0 g items are too few to change any result, so I kept them, but I treat weight as approximate when reading the weight charts.
+:::
 
 ### Level counts of the text columns
 
@@ -444,9 +495,13 @@ supply_chain_data |>
   head(10)
 ```
 
-**What this told me:** a few seller states handle most of the items, while many states handle only a few. Purchases fall most on weekdays (Monday is the busiest day) and least on the weekend. The product categories are many, and the top 10 (led by bed, bath and table products) show which products dominate.
+::: {.callout-note title="What this told me"}
+a few seller states handle most of the items, while many states handle only a few. Purchases fall most on weekdays (Monday is the busiest day) and least on the weekend. The product categories are many, and the top 10 (led by bed, bath and table products) show which products dominate.
+:::
 
-**What I did because of it:** because some seller states are very small, the Exploration page only compares states that pass a minimum size rule, and states the rule.
+::: {.callout-tip title="What I did because of it"}
+because some seller states are very small, the Exploration page only compares states that pass a minimum size rule, and states the rule.
+:::
 
 ## Variables used in the exploration
 

@@ -108,14 +108,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "search-label": "Search"
   }
 }</script>
+<style>html{ scroll-behavior: smooth; }</style>
 
 
 </head>
 
-<body class="nav-fixed quarto-light">
+<body class="floating nav-fixed quarto-light">
 
 <div id="quarto-search-results"></div>
-  <header id="quarto-header" class="headroom fixed-top">
+  <header id="quarto-header" class="headroom fixed-top quarto-banner">
     <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
@@ -145,6 +146,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="./modeling.html"> 
 <span class="menu-text">Modeling</span></a>
   </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./conclusions.html"> 
+<span class="menu-text">Conclusions</span></a>
+  </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
@@ -153,42 +158,48 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     </nav>
 </header>
 <!-- content -->
-<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<header id="title-block-header" class="quarto-title-block default toc-left page-columns page-full">
+  <div class="quarto-title-banner page-columns page-full">
+    <div class="quarto-title column-body">
+      <div class="quarto-title-block"><div><h1 class="title">Scaling Smarter: What Drives Delivery Time in an E-Commerce Marketplace</h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
+            <p class="subtitle lead">Delivery-time analysis of a Brazilian e-commerce marketplace</p>
+                      </div>
+  </div>
+    
+  
+  <div class="quarto-title-meta">
+
+      
+    
+      
+    </div>
+    
+  
+  </header><div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
 <!-- sidebar -->
-<!-- margin-sidebar -->
-    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
-        <nav id="TOC" role="doc-toc" class="toc-active">
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <nav id="TOC" role="doc-toc" class="toc-active">
     <h2 id="toc-title">On this page</h2>
    
   <ul>
   <li><a href="#business-question" id="toc-business-question" class="nav-link active" data-scroll-target="#business-question">Business question</a></li>
   <li><a href="#why-delivery-time-matters" id="toc-why-delivery-time-matters" class="nav-link" data-scroll-target="#why-delivery-time-matters">Why delivery time matters</a></li>
   <li><a href="#business-scenario" id="toc-business-scenario" class="nav-link" data-scroll-target="#business-scenario">Business scenario</a></li>
+  <li><a href="#key-results" id="toc-key-results" class="nav-link" data-scroll-target="#key-results">Key results</a></li>
   <li><a href="#what-this-analysis-examines" id="toc-what-this-analysis-examines" class="nav-link" data-scroll-target="#what-this-analysis-examines">What this analysis examines</a></li>
   <li><a href="#about-me" id="toc-about-me" class="nav-link" data-scroll-target="#about-me">About me</a></li>
   </ul>
 </nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
     </div>
 <!-- main -->
-<main class="content" id="quarto-document-content">
-
-<header id="title-block-header" class="quarto-title-block default">
-<div class="quarto-title">
-<div class="quarto-title-block"><div><h1 class="title">Scaling Smarter: What Drives Delivery Time in an E-Commerce Marketplace</h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
-</div>
+<main class="content quarto-banner-title-block" id="quarto-document-content">
 
 
 
-<div class="quarto-title-meta">
-
-    
-  
-    
-  </div>
-  
-
-
-</header>
 
 
 <section id="business-question" class="level2">
@@ -206,13 +217,35 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>As the marketplace grows, management needs to know where long delivery times come from: the seller’s location, the freight being paid, the products being shipped, or the time of year.</p>
 <p>A seller group that handles a large share of orders can support marketplace growth, but that growth becomes harder to sustain if its orders take longer than the rest of the marketplace to arrive.</p>
 </section>
+<section id="key-results" class="level2">
+<h2 class="anchored" data-anchor-id="key-results">Key results</h2>
+<div class="callout callout-style-default callout-note callout-titled" title="The answer in four numbers">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>The answer in four numbers
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li><strong>10 days</strong> is the median delivery time, but a long tail of orders waits more than a month.</li>
+<li><strong>92%</strong> of orders arrive “on time”, mostly because the promised dates are generous, so on-time rate hides real differences.</li>
+<li><strong>9 → 12 days</strong>: delivery slows as freight cost rises relative to the product price, a bigger gap than between any two major seller states.</li>
+<li><strong>5.4 days</strong> is the average error of the final model, against 6.2 days for a simple guess and 12.8 days for the marketplace’s own estimate.</li>
+</ul>
+</div>
+</div>
+</section>
 <section id="what-this-analysis-examines" class="level2">
 <h2 class="anchored" data-anchor-id="what-this-analysis-examines">What this analysis examines</h2>
-<p>The project has three stages:</p>
+<p>The project has four stages:</p>
 <ol type="1">
 <li><strong>Data</strong> — inspect, clean, and combine the order, order-item, seller, and product datasets, and examine <code>delivery_days</code> in detail.</li>
 <li><strong>Exploration</strong> — compare <code>delivery_days</code> across seller states, freight burden, product weight, and purchase month, and identify the seller groups that need operational attention.</li>
-<li><strong>Modeling</strong> — predict <code>delivery_days</code> from information known at checkout, comparing linear, ridge, lasso and decision-tree models against a naive baseline.</li>
+<li><strong>Modeling</strong> — predict <code>delivery_days</code> from information known at checkout, comparing linear regression, ridge, lasso and decision-tree models, each with four recipes, against a naive baseline.</li>
+<li><strong>Conclusions</strong> — what the findings mean for the marketplace and what to do next.</li>
 </ol>
 </section>
 <section id="about-me" class="level2">
@@ -681,47 +714,72 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </script><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Scaling Smarter: What Drives Delivery Time in an E-Commerce Marketplace"</span></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">## Business question</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>**How many days does it take for a delivered order to reach the customer (`delivery_days`), and which seller, freight, and product characteristics are associated with longer delivery times?**</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="fu">## Why delivery time matters</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="in">`delivery_days`</span> is the number of days between the customer's purchase and the delivery of the order. It is the one number this project is built around.</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>For a marketplace, delivery time is what the customer actually experiences. Every extra day of waiting increases the chance of a complaint, a poor review, or a customer who does not come back, and the marketplace takes that hit even though independent sellers do the shipping. Unlike a vague goal such as "scaling efficiently", delivery time is measured in days for every delivered order, so it can be compared across seller groups, tracked over time, and later predicted.</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="fu">## Business scenario</span></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>An e-commerce marketplace depends on thousands of independent sellers to fulfill customer orders.</span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>As the marketplace grows, management needs to know where long delivery times come from: the seller's location, the freight being paid, the products being shipped, or the time of year.</span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>A seller group that handles a large share of orders can support marketplace growth, but that growth becomes harder to sustain if its orders take longer than the rest of the marketplace to arrive.</span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="fu">## What this analysis examines</span></span>
-<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>The project has three stages:</span>
-<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Data** — inspect, clean, and combine the order, order-item, seller, and product datasets, and examine <span class="in">`delivery_days`</span> in detail.</span>
-<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Exploration** — compare <span class="in">`delivery_days`</span> across seller states, freight burden, product weight, and purchase month, and identify the seller groups that need operational attention.</span>
-<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Modeling** — predict <span class="in">`delivery_days`</span> from information known at checkout, comparing linear, ridge, lasso and decision-tree models against a naive baseline.</span>
-<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a><span class="fu">## About me</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Delivery-time analysis of a Brazilian e-commerce marketplace"</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="fu">## Business question</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>**How many days does it take for a delivered order to reach the customer (`delivery_days`), and which seller, freight, and product characteristics are associated with longer delivery times?**</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="fu">## Why delivery time matters</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="in">`delivery_days`</span> is the number of days between the customer's purchase and the delivery of the order. It is the one number this project is built around.</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>For a marketplace, delivery time is what the customer actually experiences. Every extra day of waiting increases the chance of a complaint, a poor review, or a customer who does not come back, and the marketplace takes that hit even though independent sellers do the shipping. Unlike a vague goal such as "scaling efficiently", delivery time is measured in days for every delivered order, so it can be compared across seller groups, tracked over time, and later predicted.</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="fu">## Business scenario</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>An e-commerce marketplace depends on thousands of independent sellers to fulfill customer orders.</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>As the marketplace grows, management needs to know where long delivery times come from: the seller's location, the freight being paid, the products being shipped, or the time of year.</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>A seller group that handles a large share of orders can support marketplace growth, but that growth becomes harder to sustain if its orders take longer than the rest of the marketplace to arrive.</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="fu">## Key results</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>::: {.callout-note title="The answer in four numbers"}</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**10 days** is the median delivery time, but a long tail of orders waits more than a month.</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**92%** of orders arrive "on time", mostly because the promised dates are generous, so on-time rate hides real differences.</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**9 → 12 days**: delivery slows as freight cost rises relative to the product price, a bigger gap than between any two major seller states.</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**5.4 days** is the average error of the final model, against 6.2 days for a simple guess and 12.8 days for the marketplace's own estimate.</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>:::</span>
 <span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>**Somesh Krishna**</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a><span class="fu">## What this analysis examines</span></span>
 <span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>I am a graduate student in Management Information Systems at Northern Illinois University with an interest in becoming a **Supply Chain Analyst**.</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>The project has four stages:</span>
 <span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>My interests include supply chain analytics, logistics performance, inventory analysis, process improvement, and data visualization.</span>
-<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>This project reflects that interest by analyzing what drives delivery time, one of the most important measures of fulfillment performance.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Data** — inspect, clean, and combine the order, order-item, seller, and product datasets, and examine <span class="in">`delivery_days`</span> in detail.</span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Exploration** — compare <span class="in">`delivery_days`</span> across seller states, freight burden, product weight, and purchase month, and identify the seller groups that need operational attention.</span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Modeling** — predict <span class="in">`delivery_days`</span> from information known at checkout, comparing linear regression, ridge, lasso and decision-tree models, each with four recipes, against a naive baseline.</span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**Conclusions** — what the findings mean for the marketplace and what to do next.</span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a><span class="fu">## About me</span></span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>**Somesh Krishna**</span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a>I am a graduate student in Management Information Systems at Northern Illinois University with an interest in becoming a **Supply Chain Analyst**.</span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a>My interests include supply chain analytics, logistics performance, inventory analysis, process improvement, and data visualization.</span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a>This project reflects that interest by analyzing what drives delivery time, one of the most important measures of fulfillment performance.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
+<p>Somesh Krishna · Northern Illinois University</p>
+</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
 
 
 
 
+<script src="site_libs/quarto-html/zenscroll-min.js"></script>
 </body></html>

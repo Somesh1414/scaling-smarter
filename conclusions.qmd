@@ -1,7 +1,60 @@
 ---
 title: "Conclusions"
+subtitle: "What the findings mean for the marketplace"
+toc: true
+toc-title: "On this page"
 ---
 
-<!-- TODO: Answer your business question, with numbers from your results.
-     What would you tell the decision maker? What are the limits of your
-     analysis? What would you do next with more time or data? -->
+## The answer to the business question
+
+**How many days does it take for a delivered order to reach the customer, and what is associated with longer delivery times?**
+
+::: {.callout-note title="In short"}
+The typical order arrives in **10 days**, but a long tail of orders waits a month or more. Delivery time depends much more on **when** an order is placed and **how much its shipping costs** than on which state the seller ships from. A simple model built on information known at checkout predicts delivery time to within **5.4 days on average**, far closer than the marketplace's own promised date, which is off by **12.8 days**.
+:::
+
+## Five key findings
+
+**1. On-time rate hides how long customers really wait.**
+About 92% of orders arrive by the promised date, but mostly because the promises are generous. São Paulo looks worst on on-time rate, yet it is the fastest state: its items get a median estimate of 22 days and arrive with only 11 days to spare, while Rio Grande do Sul items arrive with 16 days to spare. ([Data](data.qmd), [Exploration 1.b](eda.qmd))
+
+**2. Seller state explains little.**
+The median delivery time of the six major seller states ranges only from 9 to 11 days, and their distributions overlap almost completely. Where the seller is matters less than expected. ([Exploration 1.c](eda.qmd))
+
+**3. Freight burden is the clearest warning sign.**
+Items whose freight is under 10% of their price arrive in a median of 9 days; items whose freight costs more than the product take 12 days. A high freight ratio usually means a longer trip. ([Exploration 2](eda.qmd))
+
+**4. Season matters, and the slowdown outlasts the peak.**
+Volume peaked in November 2017, but delivery was slowest in the months after it, reaching a median of 14 days in February 2018. In the final model, orders placed in February, March and November take about 3 days longer than January orders, while June to August orders arrive 2 to 4 days faster. ([Exploration 3](eda.qmd), [Modeling 9.a](modeling.qmd))
+
+**5. The slowest orders share one profile.**
+The decision tree shows that orders with a long estimate, placed between November and March, with a freight value of 15 or more, average about 18 days: almost twice the typical order. Weight matters far less: items of 5 kg or more take a median of 11 days against 10 for lighter items. ([Modeling 9.b](modeling.qmd), [Exploration 4](eda.qmd))
+
+## Recommendations
+
+::: {.callout-important title="What the marketplace should do"}
+1. **Flag high-risk orders at checkout.** Freight value, month and the estimate are all known when the order is placed. Orders that match the slow profile (long estimate, November–March, freight of 15 or more) should be flagged for carrier follow-up and clearer customer communication.
+2. **Plan capacity beyond the peak.** Extra carrier capacity and longer delivery promises should continue for several weeks after a high-volume period, not stop when the peak ends.
+3. **Judge sellers on delivery days, not on-time rate.** On-time rate rewards generous promises. Median delivery days and the share of orders over 30 days show what customers actually experience.
+4. **Review Santa Catarina first.** It is the only major seller state that is both slower than the marketplace (median 11 days) and pays more for shipping relative to price (freight ratio 0.242), across 4,000 items. The first step is to check its sellers' carriers and routes.
+5. **Use the model as an internal forecast.** It predicts delivery time 12.8% more accurately than a simple guess and far more accurately than the promised date. Operations can use it to plan, while the customer-facing promise stays safe.
+:::
+
+## How far the model can be trusted
+
+- **Final model:** linear regression with recipe 4, out of 16 workflows built from four model types (linear regression, ridge, lasso and decision tree) and four recipes. It is kept because it is accurate and the easiest to explain: every coefficient reads in days.
+- **Accuracy:** an average error of 5.37 days and an R² of 0.21. It works well for typical orders but under-predicts the slowest ones, which are the hardest part of delivery time to predict.
+- **Why the R² is modest:** delivery time depends on things this data does not contain, which leads to the limitations below.
+
+## Limitations
+
+- **Missing information:** the data has no customer location, carrier, warehouse, distance travelled or seller capacity. These are likely the main drivers of the delivery time the model cannot explain.
+- **Associations, not causes:** the findings show what goes together with slow delivery, not what causes it.
+- **End of the data:** orders from the last months look faster partly because slow orders from that period had not been delivered yet when the data was collected.
+- **Small groups:** states and months with fewer than 1,000 items were left out of the comparisons.
+
+## Next steps
+
+1. **Add the customer's location** (the customers dataset) to measure the seller-to-customer distance. This is the most likely way to raise the model's accuracy.
+2. **Test the recommendations:** for example, compare delivery times for flagged high-freight orders before and after carrier follow-up.
+3. **Refresh the model** as new orders arrive, especially after the next peak season, to check whether the seasonal pattern holds.

@@ -6,9 +6,11 @@ project:
     - data.qmd
     - eda.qmd
     - modeling.qmd
+    - conclusions.qmd
 
 website:
   title: "Scaling Smarter"
+  page-navigation: true
   navbar:
     left:
       - href: index.qmd
@@ -19,10 +21,18 @@ website:
         text: Exploration
       - href: modeling.qmd
         text: Modeling
+      - href: conclusions.qmd
+        text: Conclusions
+  page-footer:
+    center: "Somesh Krishna · Northern Illinois University"
 
 format:
   html:
     theme: flatly
+    title-block-banner: true
     toc: true
+    toc-location: left
     code-fold: true
     code-tools: true
+    df-print: paged
+    smooth-scroll: true

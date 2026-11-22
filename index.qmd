@@ -1,5 +1,6 @@
 ---
 title: "Scaling Smarter: What Drives Delivery Time in an E-Commerce Marketplace"
+subtitle: "Delivery-time analysis of a Brazilian e-commerce marketplace"
 ---
 
 ## Business question
@@ -20,13 +21,23 @@ As the marketplace grows, management needs to know where long delivery times com
 
 A seller group that handles a large share of orders can support marketplace growth, but that growth becomes harder to sustain if its orders take longer than the rest of the marketplace to arrive.
 
+## Key results
+
+::: {.callout-note title="The answer in four numbers"}
+- **10 days** is the median delivery time, but a long tail of orders waits more than a month.
+- **92%** of orders arrive "on time", mostly because the promised dates are generous, so on-time rate hides real differences.
+- **9 → 12 days**: delivery slows as freight cost rises relative to the product price, a bigger gap than between any two major seller states.
+- **5.4 days** is the average error of the final model, against 6.2 days for a simple guess and 12.8 days for the marketplace's own estimate.
+:::
+
 ## What this analysis examines
 
-The project has three stages:
+The project has four stages:
 
 1. **Data** — inspect, clean, and combine the order, order-item, seller, and product datasets, and examine `delivery_days` in detail.
 2. **Exploration** — compare `delivery_days` across seller states, freight burden, product weight, and purchase month, and identify the seller groups that need operational attention.
-3. **Modeling** — predict `delivery_days` from information known at checkout, comparing linear, ridge, lasso and decision-tree models against a naive baseline.
+3. **Modeling** — predict `delivery_days` from information known at checkout, comparing linear regression, ridge, lasso and decision-tree models, each with four recipes, against a naive baseline.
+4. **Conclusions** — what the findings mean for the marketplace and what to do next.
 
 ## About me
 
