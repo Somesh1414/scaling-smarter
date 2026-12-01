@@ -1,5 +1,96 @@
 [
   {
+    "objectID": "slides.html#of-orders-are-on-time-only-because-the-promise-is-so-long",
+    "href": "slides.html#of-orders-are-on-time-only-because-the-promise-is-so-long",
+    "title": "How long will this order really take?",
+    "section": "92% of orders are “on time” only because the promise is so long",
+    "text": "92% of orders are “on time” only because the promise is so long\n\nThe marketplace promises about 23 days but usually delivers in 10. That’s why 92.4% of orders count as “on time”.\nSo “on time” says more about the promise than about which orders are slow.\nMy question: how many days will an order take, and what makes it longer? I predict delivery_days.\nWho uses it: the operations team, at checkout, to spot slow orders and give customers a realistic date."
+  },
+  {
+    "objectID": "slides.html#the-data-most-orders-arrive-in-about-10-days-but-some-take-over-a-month",
+    "href": "slides.html#the-data-most-orders-arrive-in-about-10-days-but-some-take-over-a-month",
+    "title": "How long will this order really take?",
+    "section": "The data: most orders arrive in about 10 days, but some take over a month",
+    "text": "The data: most orders arrive in about 10 days, but some take over a month\n\n\n\n\n\n\n\n\n\n\n\n\n\nI joined four tables (orders, items, products, sellers): 110,189 delivered items.\nThree problems I fixed:\n\n2,971 orders never arrived, so I removed them.\nOrders with several items repeat after the join, so the model uses one row per order.\nA few very slow orders pull the average up (12 days, orange line), so I use the median (10 days, dark line).\n\nI left out delivery_status, because it’s calculated from the answer itself."
+  },
+  {
+    "objectID": "slides.html#expensive-shipping-goes-with-slower-delivery",
+    "href": "slides.html#expensive-shipping-goes-with-slower-delivery",
+    "title": "How long will this order really take?",
+    "section": "Expensive shipping goes with slower delivery",
+    "text": "Expensive shipping goes with slower delivery\n\n\n\n\n\n\n\n\n\n\n\n\n\nThe more shipping costs compared with the product, the longer delivery takes: 9 to 12 days.\nExpensive shipping usually means a longer trip.\nSurprise: where the seller is barely matters. The six biggest seller states all deliver in about the same time."
+  },
+  {
+    "objectID": "slides.html#delivery-was-slowest-right-after-the-busy-season",
+    "href": "slides.html#delivery-was-slowest-right-after-the-busy-season",
+    "title": "How long will this order really take?",
+    "section": "Delivery was slowest right after the busy season",
+    "text": "Delivery was slowest right after the busy season\n\n\n\n\n\n\n\n\n\n\n\n\n\nEach point is how long a typical order took that month. The dashed line is the usual 10 days.\nNovember 2017 was the busiest month (8,474 items). Delivery got slower after it, up to 14 days in February 2018.\nMid-2018 looks fast only because the data ends there: slow orders hadn’t arrived yet."
+  },
+  {
+    "objectID": "slides.html#four-recipes-built-from-those-findings-four-models-from-class",
+    "href": "slides.html#four-recipes-built-from-those-findings-four-models-from-class",
+    "title": "How long will this order really take?",
+    "section": "Four recipes built from those findings, four models from class",
+    "text": "Four recipes built from those findings, four models from class\n\n\n\n\n\n\n\n\n\n\nRecipe\nWhat it adds\nWhy\n\n\n\n\n1\nSeller state\nDoes location matter?\n\n\n2\n+ freight, price, weight\nFreight finding\n\n\n3\n+ product category, purchase month\nSeason finding\n\n\n4\n+ the marketplace’s promised date\nDoes the promise know something my data doesn’t?\n\n\n\n\n\n\nSplit: 75% of orders to train and 25% to test, with set.seed(123). The test orders act like new orders.\nModels I used: linear regression is easy to explain, ridge and lasso check if shrinking helps, and a decision tree can catch jumps.\n4 recipes × 4 models = 16 workflows, all tested on the same orders."
+  },
+  {
+    "objectID": "slides.html#the-final-model-beats-a-simple-guess-and-the-marketplaces-promise",
+    "href": "slides.html#the-final-model-beats-a-simple-guess-and-the-marketplaces-promise",
+    "title": "How long will this order really take?",
+    "section": "The final model beats a simple guess and the marketplace’s promise",
+    "text": "The final model beats a simple guess and the marketplace’s promise\n\n\n\n\n\n\n\n\n\n\n\n\nModel\nMAE (days)\nRMSE (days)\nR²\n\n\n\n\nLinear regression, recipe 4 (final model)\n5.37\n8.48\n0.211\n\n\nRidge regression, recipe 4\n5.37\n8.48\n0.211\n\n\nLasso regression, recipe 4\n5.37\n8.49\n0.210\n\n\nDecision tree, recipe 4\n5.47\n8.58\n0.193\n\n\nLinear regression, recipe 3 (+ category, month)\n5.85\n8.94\n0.124\n\n\nGuess the median for every order\n6.16\n9.79\n–\n\n\nLinear regression, recipe 2 (+ freight, price, weight)\n6.18\n9.30\n0.051\n\n\nLinear regression, recipe 1 (seller state only)\n6.43\n9.54\n0.002\n\n\nThe marketplace’s promised date\n12.80\n15.14\n–\n\n\n\n\n\n\n\nMore information helps: seller state alone is worse than guessing, but recipe 4 brings the error down to 5.37 days.\nThat’s 12.8% better than guessing (6.16 days) and less than half the error of the promise (12.8 days).\nWhy linear regression: ridge and lasso scored the same, so I kept the simplest."
+  },
+  {
+    "objectID": "slides.html#what-the-model-says-season-the-promise-and-freight",
+    "href": "slides.html#what-the-model-says-season-the-promise-and-freight",
+    "title": "How long will this order really take?",
+    "section": "What the model says: season, the promise and freight",
+    "text": "What the model says: season, the promise and freight\n\n\n\n\n\n\n\n\n\n\n\n\n\nSeason: February, March and November orders take about 3 days longer than January ones. June is 3.7 days faster.\nThe promise: orders with a longer promised date take about 3.2 days longer.\nFreight: higher shipping cost adds about 1.5 days.\nSurprise: office furniture takes about 4.3 days longer. Seller location barely matters."
+  },
+  {
+    "objectID": "slides.html#good-for-typical-orders-too-low-for-the-slowest",
+    "href": "slides.html#good-for-typical-orders-too-low-for-the-slowest",
+    "title": "How long will this order really take?",
+    "section": "Good for typical orders, too low for the slowest",
+    "text": "Good for typical orders, too low for the slowest\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nBest: Linear regression, recipe 4 (+ estimated days). Worst: Linear regression, recipe 1 (seller state). Usually only a few days off, but it misses the very slow orders. So use it to flag orders likely to take much longer than the typical 10 days, not as an exact delivery date."
+  },
+  {
+    "objectID": "slides.html#two-orders-with-the-same-promise-six-days-apart",
+    "href": "slides.html#two-orders-with-the-same-promise-six-days-apart",
+    "title": "How long will this order really take?",
+    "section": "Two orders with the same promise, six days apart",
+    "text": "Two orders with the same promise, six days apart\n\n\n\n\n\n\n\nInput\nOrder A\nOrder B\n\n\n\n\nSeller state\nSão Paulo\nSão Paulo\n\n\nCategory\nHome decoration\nHome decoration\n\n\nPrice\n120\n120\n\n\nWeight\n2 kg\n2 kg\n\n\nFreight\n25\n10\n\n\nMonth ordered\nNovember\nJuly\n\n\nPromised days\n25\n25\n\n\nPredicted days\n16.4\n10.1\n\n\n\n\n\n\n\nSame product, same seller, same 25-day promise. Only the month and the freight differ.\nBoth would count as “on time”, so the on-time rate can’t tell them apart.\nThe model expects Order A to take 6.3 days longer.\nWhat to do: keep an eye on Order A with the carrier, because it’s the risky one. Order B could be promised a much shorter date: about 10 days instead of 25."
+  },
+  {
+    "objectID": "slides.html#recommendation-flag-slow-profile-orders-at-checkout",
+    "href": "slides.html#recommendation-flag-slow-profile-orders-at-checkout",
+    "title": "How long will this order really take?",
+    "section": "Recommendation: flag slow-profile orders at checkout",
+    "text": "Recommendation: flag slow-profile orders at checkout\n\nWhich orders: a promise of 20+ days, ordered between November and March, with freight of 15+.\nWhy: these orders take about 18 days, almost double the usual 10, and they’re about 1 in 4 orders. We know all three things the moment the customer buys.\nWhat changes: the team focuses on these orders instead of on seller states, which barely differ. Sellers are judged on how fast they deliver, not on on-time rate.\nNext: add where the customer lives, and test this during the next busy season."
+  },
+  {
+    "objectID": "slides.html#limits-and-next-steps",
+    "href": "slides.html#limits-and-next-steps",
+    "title": "How long will this order really take?",
+    "section": "Limits and next steps",
+    "text": "Limits and next steps\n\nLimit 1: the data doesn’t show where the customer lives, which carrier ships the order, or how far it travels. That’s why the model only explains about a fifth of the difference (R² 0.211), and every model I tried hit the same limit.\nLimit 2: the last months look faster, but only because their slow orders hadn’t arrived yet when the data was collected.\nNext step: add the customer’s location to measure how far each order travels. That’s the best way to make the model more accurate."
+  },
+  {
+    "objectID": "slides.html#conclusion-from-a-92-illusion-to-a-real-forecast",
+    "href": "slides.html#conclusion-from-a-92-illusion-to-a-real-forecast",
+    "title": "How long will this order really take?",
+    "section": "Conclusion: from a 92% illusion to a real forecast",
+    "text": "Conclusion: from a 92% illusion to a real forecast\n\nThe answer: a typical order takes 10 days, not the 23 promised.\nWhat drives it: when it’s ordered and what shipping costs, much more than where the seller is.\nThe model: off by 5.37 days on average, against 12.8 for the promise.\nThe action: flag slow orders at checkout, and judge sellers on delivery days, not on-time rate."
+  },
+  {
+    "objectID": "slides.html#reproducibility-and-ai-use",
+    "href": "slides.html#reproducibility-and-ai-use",
+    "title": "How long will this order really take?",
+    "section": "Reproducibility and AI use",
+    "text": "Reproducibility and AI use\n\nSite: someshkrishna.netlify.app. Every number here comes from a page on it.\nRepository: github.com/Somesh1414/scaling-smarter\nTo rerun: put the four CSV files in data/ and run quarto render. The Modeling page saves its results with write_rds(), and these slides read them with read_rds(), so no model is refitted here.\nAI use: I used AI assistants to review my code and troubleshoot errors."
+  },
+  {
     "objectID": "modeling.html",
     "href": "modeling.html",
     "title": "Modeling",
@@ -75,6 +166,27 @@
     "title": "Modeling",
     "section": "10. What the model means for the business",
     "text": "10. What the model means for the business\n\nA usable internal forecast. The best model predicts delivery time with an average error of 5.37 days, against 12.8 days for the current estimate. Operations teams could use it to see which orders are likely to be slow at checkout, while the customer-facing promise stays safe.\nWhere to focus. Both the regression and the tree point to the same two drivers found in the Exploration: season (November to March is slowest) and freight (higher freight means longer delivery). Orders that combine a long estimate, a peak-season purchase and high freight average about 18 days, so these are the orders to flag for carrier capacity and customer communication.\nWhich model to use. Linear regression with recipe 4 has the lowest error and gives clear coefficients; the decision tree is almost as accurate and gives simple rules managers can apply without a computer.\nLimits. The model under-predicts the slowest orders and its R² is modest, because the data has no customer location, carrier or seller capacity. Adding the customer’s state would be the most valuable next step."
+  },
+  {
+    "objectID": "modeling.html#the-model-at-work",
+    "href": "modeling.html#the-model-at-work",
+    "title": "Modeling",
+    "section": "11. The model at work",
+    "text": "11. The model at work\nTo show how the final model would be used, I scored two new orders that are identical except for the month and the freight.\n\n\nCode\nexample_orders &lt;- tibble(\n  order = c(\"Order A: November, freight 25\", \"Order B: July, freight 10\"),\n  seller_state = c(\"SP\", \"SP\"),\n  freight_value = c(25, 10),\n  price = c(120, 120),\n  freight_ratio = freight_value / price,\n  product_weight_g = c(2000, 2000),\n  product_category_name = c(\"moveis_decoracao\", \"moveis_decoracao\"),\n  purchase_month = factor(c(\"11\", \"7\"), levels = levels(model_data$purchase_month)),\n  estimated_days = c(25, 25)\n)\n\nexample_predictions &lt;- predict(recipe4_workflow_reg, new_data = example_orders) |&gt;\n  bind_cols(example_orders) |&gt;\n  mutate(predicted_days = round(.pred, 1)) |&gt;\n  select(order, purchase_month, freight_value, estimated_days, predicted_days)\n\nexample_predictions\n\n\n\n  \n\n\n\n\n\n\n\n\n\nNoteWhat this shows\n\n\n\nBoth orders are a 2 kg home decoration item at a price of 120, shipped from São Paulo with the same 25-day promise, so the on-time label treats them the same. The model expects Order A to take 16.4 days and Order B 10.1 days, a difference of 6.3 days. Operations would flag Order A for a carrier follow-up and give that customer a more realistic date."
+  },
+  {
+    "objectID": "modeling.html#the-main-drivers-in-days",
+    "href": "modeling.html#the-main-drivers-in-days",
+    "title": "Modeling",
+    "section": "12. The main drivers in days",
+    "text": "12. The main drivers in days\nThe coefficients in Section 9.a use two different units: numeric predictors are per standard deviation, and categories are compared with a reference group. To put the main drivers in one unit a manager understands, I changed one input on every test order, predicted again with the final model, and averaged the change in predicted days.\n\n\nCode\nbase_pred &lt;- predict(recipe4_workflow_reg, new_data = delivery_test)$.pred\n\n# Average change in the prediction when one input is changed on every test order\nwhat_if &lt;- function(changed_orders) {\n  round(mean(predict(recipe4_workflow_reg, new_data = changed_orders)$.pred - base_pred), 1)\n}\n\ndriver_effects &lt;- tibble(\n  driver = c(\"Promised date 10 days longer\",\n             \"Freight 10 higher\",\n             \"Product is office furniture\",\n             \"Seller ships from Rio Grande do Sul\"),\n  days = c(\n    what_if(delivery_test |&gt; mutate(estimated_days = estimated_days + 10)),\n    what_if(delivery_test |&gt; mutate(freight_value = freight_value + 10)),\n    what_if(delivery_test |&gt; mutate(product_category_name = \"moveis_escritorio\")),\n    what_if(delivery_test |&gt; mutate(seller_state = \"RS\"))\n  )\n)\n\ndriver_effects\n\n\n\n  \n\n\n\nCode\npromise_vs_delivery &lt;- supply_chain_data |&gt;\n  summarise(\n    median_promised_days = median(estimated_days),\n    median_delivery_days = median(delivery_days)\n  )\n\npromise_vs_delivery\n\n\n\n  \n\n\n\n\n\n\n\n\n\nNoteWhat this shows\n\n\n\n\nThe promise: 10 more promised days goes with about 3.6 more real days. The promise does not cause the delay: harder deliveries, such as far-away customers, get longer promises. It also shows the padding: the typical promise is 23 days against a typical delivery of 10 days, which is why most orders count as on time.\nFreight: 10 more in shipping cost goes with about 0.9 more days, because expensive shipping usually means a longer trip.\nOffice furniture: about 4.2 days slower than a typical order, likely because large items use different carriers.\nSeller location: moving every seller to Rio Grande do Sul changes the prediction by only -2.3 days, which matches Exploration Section 1.c."
+  },
+  {
+    "objectID": "modeling.html#saving-the-results-for-the-presentation",
+    "href": "modeling.html#saving-the-results-for-the-presentation",
+    "title": "Modeling",
+    "section": "13. Saving the results for the presentation",
+    "text": "13. Saving the results for the presentation\nThe slides read these results instead of refitting the models, so every number in the presentation comes from this page.\n\n\nCode\npresentation_results &lt;- list(\n  model_comparison = model_comparison,\n  coefficients = tidy(recipe4_workflow_reg),\n  delivery_correlations = delivery_correlations,\n  best_and_worst = best_and_worst,\n  example_predictions = example_predictions,\n  driver_effects = driver_effects,\n  promise_vs_delivery = promise_vs_delivery\n)\n\nwrite_rds(presentation_results, \"data/presentation_results.rds\")"
   },
   {
     "objectID": "data.html",
@@ -203,6 +315,13 @@
     "text": "Business scenario\nAn e-commerce marketplace depends on thousands of independent sellers to fulfill customer orders.\nAs the marketplace grows, management needs to know where long delivery times come from: the seller’s location, the freight being paid, the products being shipped, or the time of year.\nA seller group that handles a large share of orders can support marketplace growth, but that growth becomes harder to sustain if its orders take longer than the rest of the marketplace to arrive."
   },
   {
+    "objectID": "index.html#key-results",
+    "href": "index.html#key-results",
+    "title": "Scaling Smarter: What Drives Delivery Time in an E-Commerce Marketplace",
+    "section": "Key results",
+    "text": "Key results\n\n\n\n\n\n\nNoteThe answer in four numbers\n\n\n\n\n10 days is the median delivery time, but a long tail of orders waits more than a month.\n92% of orders arrive “on time”, mostly because the promised dates are generous, so on-time rate hides real differences.\n9 → 12 days: delivery slows as freight cost rises relative to the product price, a bigger gap than between any two major seller states.\n5.4 days is the average error of the final model, against 6.2 days for a simple guess and 12.8 days for the marketplace’s own estimate.\n\n\n\nThe final presentation is available as slides."
+  },
+  {
     "objectID": "index.html#what-this-analysis-examines",
     "href": "index.html#what-this-analysis-examines",
     "title": "Scaling Smarter: What Drives Delivery Time in an E-Commerce Marketplace",
@@ -280,11 +399,11 @@
     "text": "7. Limitations\n\nWhat the data cannot see. I know the seller’s state but not the customer’s location, the carrier, the warehouse, the distance travelled, or how many orders a seller can handle at once (seller capacity). Some of the differences between states may be caused by these hidden factors.\nItem level. An order with several items counts once per item, so large orders weigh more in the item-level figures than in the order-level figures on the Data page.\nLate orders. The 7.4% of late items are judged against the marketplace’s own estimate. If the estimates are generous, some slow deliveries are still labelled “on time”.\nAssociations, not causes. The charts show what goes together with longer delivery times, not what causes them.\nEnd of the data. Median delivery time falls to about 6 days by August 2018. This is probably not a real improvement: the data ends soon after, so slow orders bought in those last months had not been delivered yet and are missing from the data. I treat the last few months with caution.\nSmall states and months. States and months with fewer than 1000 items are left out of the comparisons, so the findings say nothing about those small groups."
   },
   {
-    "objectID": "eda.html#plan-for-milestone-2",
-    "href": "eda.html#plan-for-milestone-2",
+    "objectID": "eda.html#from-exploration-to-modeling",
+    "href": "eda.html#from-exploration-to-modeling",
     "title": "Exploration",
-    "section": "8. Plan for Milestone 2",
-    "text": "8. Plan for Milestone 2\n\nTarget: delivery_days (a number, so a regression problem).\nPredictors: seller state, product weight, freight value and freight ratio, product category, and purchase month. Each one follows from a finding above: state (Section 1.c), freight (Section 2), month (Section 3), weight (Section 4).\nLeakage check: delivery_status is computed from the target (delivery_days &lt;= estimated_days), and the delivery date is how delivery_days is measured, so neither can be used as a predictor. Every predictor must be known at the moment the order is placed.\nNaive baseline to beat: predict the median delivery time for every order. On the current data that guess would be off by 6.1 days on average (mean absolute error). A model is only useful if it does better than this.\nApproach: split the data with a seed, build recipes of increasing size (seller state first, then freight and weight, then category and month), and compare them on the test set."
+    "section": "8. From exploration to modeling",
+    "text": "8. From exploration to modeling\nThese findings set up the Modeling page, where the plan below is carried out.\n\nTarget: delivery_days (a number, so a regression problem).\nPredictors: seller state, product weight, freight value and freight ratio, product category, and purchase month. Each one follows from a finding above: state (Section 1.c), freight (Section 2), month (Section 3), weight (Section 4).\nLeakage check: delivery_status is computed from the target (delivery_days &lt;= estimated_days), and the delivery date is how delivery_days is measured, so neither can be used as a predictor. Every predictor must be known at the moment the order is placed.\nNaive baseline to beat: predict the median delivery time for every order. On the current data that guess would be off by 6.1 days on average (mean absolute error). A model is only useful if it does better than this.\nApproach: split the data with a seed, build recipes of increasing size (seller state first, then freight and weight, then category and month, then the marketplace estimate), fit four kinds of model, and compare them on the test set."
   },
   {
     "objectID": "conclusions.html",
@@ -334,19 +453,5 @@
     "title": "Conclusions",
     "section": "Next steps",
     "text": "Next steps\n\nAdd the customer’s location (the customers dataset) to measure the seller-to-customer distance. This is the most likely way to raise the model’s accuracy.\nTest the recommendations: for example, compare delivery times for flagged high-freight orders before and after carrier follow-up.\nRefresh the model as new orders arrive, especially after the next peak season, to check whether the seasonal pattern holds."
-  },
-  {
-    "objectID": "index.html#key-results",
-    "href": "index.html#key-results",
-    "title": "Scaling Smarter: What Drives Delivery Time in an E-Commerce Marketplace",
-    "section": "Key results",
-    "text": "Key results\n\n\n\n\n\n\nNoteThe answer in four numbers\n\n\n\n\n10 days is the median delivery time, but a long tail of orders waits more than a month.\n92% of orders arrive “on time”, mostly because the promised dates are generous, so on-time rate hides real differences.\n9 → 12 days: delivery slows as freight cost rises relative to the product price, a bigger gap than between any two major seller states.\n5.4 days is the average error of the final model, against 6.2 days for a simple guess and 12.8 days for the marketplace’s own estimate."
-  },
-  {
-    "objectID": "eda.html#from-exploration-to-modeling",
-    "href": "eda.html#from-exploration-to-modeling",
-    "title": "Exploration",
-    "section": "8. From exploration to modeling",
-    "text": "8. From exploration to modeling\nThese findings set up the Modeling page, where the plan below is carried out.\n\nTarget: delivery_days (a number, so a regression problem).\nPredictors: seller state, product weight, freight value and freight ratio, product category, and purchase month. Each one follows from a finding above: state (Section 1.c), freight (Section 2), month (Section 3), weight (Section 4).\nLeakage check: delivery_status is computed from the target (delivery_days &lt;= estimated_days), and the delivery date is how delivery_days is measured, so neither can be used as a predictor. Every predictor must be known at the moment the order is placed.\nNaive baseline to beat: predict the median delivery time for every order. On the current data that guess would be off by 6.1 days on average (mean absolute error). A model is only useful if it does better than this.\nApproach: split the data with a seed, build recipes of increasing size (seller state first, then freight and weight, then category and month, then the marketplace estimate), fit four kinds of model, and compare them on the test set."
   }
 ]
